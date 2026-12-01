@@ -1,0 +1,375 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2563eb">
+<title>QRIS Customizer</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 20px 14px;
+    font-family: Arial, sans-serif;
+    background: #f1f5f9;
+    color: #1e293b;
+}
+
+.container {
+    width: 100%;
+    max-width: 520px;
+    margin: 0 auto;
+    background: white;
+    padding: 22px;
+    border-radius: 16px;
+    box-shadow: 0 4px 20px rgba(0,0,0,.05);
+}
+
+.header {
+    text-align: center;
+    margin-bottom: 25px;
+}
+
+.header h2 {
+    margin: 0 0 8px;
+    font-size: 23px;
+}
+
+.header p {
+    color: #64748b;
+    font-size: 13px;
+    margin: 0;
+    line-height: 1.5;
+}
+
+label {
+    display: block;
+    font-size: 14px;
+    font-weight: bold;
+    margin: 20px 0 8px;
+}
+
+textarea, input {
+    width: 100%;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 13px;
+    font-size: 14px;
+    outline: none;
+    background: #fff;
+    color: #1e293b;
+}
+
+textarea {
+    min-height: 135px;
+    resize: vertical;
+    font-family: monospace;
+    overflow-wrap: anywhere;
+}
+
+input {
+    height: 48px;
+}
+
+textarea:focus, input:focus {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37,99,235,.1);
+}
+
+button {
+    width: 100%;
+    min-height: 48px;
+    padding: 12px;
+    border: none;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+    background: #2563eb;
+    color: white;
+    margin-top: 12px;
+}
+
+button:active {
+    transform: scale(.98);
+}
+
+.secondary {
+    background: #e2e8f0;
+    color: #1e293b;
+}
+
+.result {
+    display: none;
+    margin-top: 25px;
+    padding-top: 20px;
+    border-top: 1px solid #e2e8f0;
+}
+
+#qrcode {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin: 25px auto;
+    overflow: hidden;
+}
+
+#qrcode img, #qrcode canvas {
+    max-width: 100%;
+    height: auto;
+}
+
+.status {
+    padding: 14px;
+    background: #f1f5f9;
+    border-radius: 10px;
+    font-size: 13px;
+    line-height: 1.8;
+    overflow-wrap: anywhere;
+}
+
+.note {
+    margin-top: 22px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: #64748b;
+}
+
+@media (max-width: 480px) {
+    body {
+        padding: 12px;
+    }
+
+    .container {
+        padding: 18px;
+        border-radius: 13px;
+    }
+
+    .header h2 {
+        font-size: 21px;
+    }
+
+    textarea {
+        min-height: 125px;
+        font-size: 12px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="header">
+        <h2>QRIS Customizer</h2>
+        <p>QRIS Merchant Name Editor</p>
+    </div>
+
+    <label>QRIS Original</label>
+    <textarea id="qris" placeholder="Paste string QRIS di sini..."></textarea>
+
+    <label>Nama Merchant Baru</label>
+    <input
+        type="text"
+        id="merchant"
+        placeholder="Masukkan nama merchant"
+        maxlength="99"
+    >
+
+    <button onclick="processQRIS()">Proses QRIS</button>
+
+    <div class="result" id="result">
+
+        <label>Hasil QRIS</label>
+        <textarea id="output" readonly></textarea>
+
+        <button onclick="copyResult()">Salin QRIS</button>
+        <button class="secondary" onclick="downloadQR()">Download QR Code</button>
+
+        <div id="qrcode"></div>
+
+        <div class="status" id="status"></div>
+
+    </div>
+
+    <div class="note">
+        Catatan: Perhitungan CRC hanya memeriksa konsistensi checksum
+        payload. QRIS hasil modifikasi bukan bukti bahwa identitas merchant
+        atau transaksi telah disahkan oleh penyedia QRIS.
+    </div>
+
+</div>
+
+<script>
+function parseTLV(data) {
+    const items = [];
+    let pos = 0;
+
+    while (pos < data.length) {
+        if (pos + 4 > data.length) {
+            throw new Error("Struktur TLV tidak lengkap.");
+        }
+
+        const tag = data.substring(pos, pos + 2);
+        const len = data.substring(pos + 2, pos + 4);
+
+        if (!/^\d{4}$/.test(tag + len)) {
+            throw new Error("Format TLV tidak valid.");
+        }
+
+        const length = Number(len);
+        const start = pos + 4;
+        const end = start + length;
+
+        if (end > data.length) {
+            throw new Error("Panjang data tidak sesuai.");
+        }
+
+        items.push({
+            tag,
+            value: data.substring(start, end)
+        });
+
+        pos = end;
+    }
+
+    return items;
+}
+
+function crc16(data) {
+    let crc = 0xFFFF;
+
+    for (let i = 0; i < data.length; i++) {
+        crc ^= data.charCodeAt(i) << 8;
+
+        for (let j = 0; j < 8; j++) {
+            crc = (crc & 0x8000)
+                ? ((crc << 1) ^ 0x1021) & 0xFFFF
+                : (crc << 1) & 0xFFFF;
+        }
+    }
+
+    return crc.toString(16).toUpperCase().padStart(4, "0");
+}
+
+function processQRIS() {
+    try {
+        const original = document.getElementById("qris").value.trim();
+        const newName = document.getElementById("merchant").value.trim();
+
+        if (!original || !newName) {
+            throw new Error("QRIS dan nama merchant harus diisi.");
+        }
+
+        if (/[^\x20-\x7E]/.test(newName)) {
+            throw new Error("Nama merchant harus menggunakan karakter ASCII.");
+        }
+
+        const items = parseTLV(original);
+        const last = items[items.length - 1];
+
+        if (last.tag !== "63" || last.value.length !== 4) {
+            throw new Error("CRC QRIS tidak ditemukan.");
+        }
+
+        const merchant = items.find(item => item.tag === "59");
+
+        if (!merchant) {
+            throw new Error("Merchant Name (Tag 59) tidak ditemukan.");
+        }
+
+        merchant.value = newName;
+
+        let payload = "";
+
+        for (const item of items) {
+            if (item.value.length > 99) {
+                throw new Error("Panjang data melebihi batas.");
+            }
+
+            payload += item.tag;
+            payload += String(item.value.length).padStart(2, "0");
+            payload += item.value;
+        }
+
+        const crcInput = payload.slice(0, -8) + "6304";
+        const crc = crc16(crcInput);
+
+        const finalQRIS = payload.slice(0, -4) + crc;
+
+        document.getElementById("output").value = finalQRIS;
+        document.getElementById("result").style.display = "block";
+
+        const qr = document.getElementById("qrcode");
+        qr.innerHTML = "";
+
+        if (typeof QRCode === "undefined") {
+            throw new Error("Library QR Code gagal dimuat.");
+        }
+
+        new QRCode(qr, {
+            text: finalQRIS,
+            width: 240,
+            height: 240,
+            correctLevel: QRCode.CorrectLevel.L
+        });
+
+        document.getElementById("status").innerHTML =
+            "Nama merchant: <b>" + escapeHTML(newName) + "</b><br>" +
+            "Panjang karakter: " + newName.length + "<br>" +
+            "CRC: <b>" + crc + "</b><br>" +
+            "Status: Checksum berhasil dihitung ulang.";
+
+    } catch (error) {
+        alert(error.message);
+    }
+}
+
+function escapeHTML(text) {
+    return text.replace(/[&<>"']/g, c => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+    })[c]);
+}
+
+function copyResult() {
+    const output = document.getElementById("output");
+
+    if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(output.value)
+            .then(() => alert("QRIS berhasil disalin."));
+    } else {
+        output.select();
+        document.execCommand("copy");
+        alert("QRIS berhasil disalin.");
+    }
+}
+
+function downloadQR() {
+    const canvas = document.querySelector("#qrcode canvas");
+
+    if (!canvas) {
+        alert("QR Code belum tersedia.");
+        return;
+    }
+
+    const link = document.createElement("a");
+    link.download = "qris-custom.png";
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+}
+</script>
+
+</body>
+</html>
