@@ -1,0 +1,38 @@
+{
+  "name": "qris-dinamis",
+  "version": "1.0.0",
+  "description": "Aplikasi web sederhana untuk mengubah QRIS statis menjadi QRIS dinamis dengan penyimpanan lokal dan kartu QRIS siap unduh.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview"
+  },
+  "keywords": [
+    "qris",
+    "qris-dinamis",
+    "qr-code",
+    "emvco",
+    "indonesia",
+    "pwa"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "jsqr": "^1.4.0",
+    "qrcode": "^1.5.4",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4"
+  },
+  "devDependencies": {
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.1",
+    "autoprefixer": "^10.4.27",
+    "postcss": "^8.5.8",
+    "tailwindcss": "^3.4.19",
+    "typescript": "^6.0.2",
+    "vite": "^8.0.3"
+  }
+}
+
