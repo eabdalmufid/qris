@@ -1,5 +1,11 @@
-const CACHE_NAME = "qris-dinamis-v1";
-const APP_SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
+const CACHE_NAME = "qris-dinamis-v7";
+const APP_SHELL = [
+  "./",
+  "./index.html",
+  "./manifest.webmanifest",
+  "./icon.svg",
+  "./icon-maskable.svg",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

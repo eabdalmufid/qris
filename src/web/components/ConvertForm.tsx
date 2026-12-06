@@ -14,7 +14,12 @@ interface Props {
   onSaveFeeDefault: (feeType: FeeType, feeValue: string) => void;
 }
 
-const PRESET_AMOUNTS = [0, 10000, 20000, 50000];
+const PRESET_AMOUNTS = [
+  { value: 0, shortLabel: "Rp 0" },
+  { value: 10000, shortLabel: "10 rb" },
+  { value: 20000, shortLabel: "20 rb" },
+  { value: 50000, shortLabel: "50 rb" },
+];
 
 export function ConvertForm({
   parsed,
@@ -68,11 +73,11 @@ export function ConvertForm({
 
     if (feeType !== "none") {
       if (!Number.isFinite(parsedFee) || parsedFee <= 0) {
-        setFormError("Masukkan angka biaya tambahan atau pilih Tanpa Biaya.");
+        setFormError("Silakan isi angka biaya tambahan, atau pilih Tidak Ada.");
         return;
       }
       if (feeType === "percentage" && parsedFee > 100) {
-        setFormError("Persentase biaya tambahan maksimal 100%.");
+        setFormError("Persentase biaya tambahan paling besar 100%.");
         return;
       }
       options.fee = { type: feeType, value: parsedFee };
@@ -92,32 +97,32 @@ export function ConvertForm({
   return (
     <section
       aria-labelledby="price-form-heading"
-      className="rounded-xl border bg-white dark:bg-neutral-900 overflow-hidden"
+      className="rounded-2xl border bg-white dark:bg-[#1C2026] overflow-hidden"
     >
-      <div className="px-3 py-2.5 sm:px-4 sm:py-3 border-b bg-neutral-50 dark:bg-neutral-900 flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <h2
-            id="price-form-heading"
-            className="text-xs sm:text-sm font-bold text-neutral-900 dark:text-neutral-100"
-          >
-            Atur Harga &amp; Biaya Tambahan
-          </h2>
-          <p className="text-[11px] sm:text-xs text-neutral-600 dark:text-neutral-400 truncate">
-            Nama di kartu: {activeMerchantName || parsed.merchantName}
-          </p>
-        </div>
+      <div className="px-3 py-2.5 sm:px-4 sm:py-3 border-b bg-[#F0EEE9] dark:bg-[#232830]">
+        <h2
+          id="price-form-heading"
+          className="text-sm sm:text-base font-bold text-[#1C242B] dark:text-neutral-100"
+        >
+          Masukkan Harga Pembayaran
+        </h2>
       </div>
 
-      <form onSubmit={handleSubmit} className="p-3 sm:p-4 space-y-3.5 sm:space-y-4">
+      <form onSubmit={handleSubmit} className="p-3 sm:p-4 space-y-3">
         <div>
-          <label
-            htmlFor="qris-amount-input"
-            className="block text-xs sm:text-sm font-bold text-neutral-900 dark:text-neutral-100 mb-1"
-          >
-            Harga yang Harus Dibayar
-          </label>
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <label
+              htmlFor="qris-amount-input"
+              className="text-sm font-bold text-[#1C242B] dark:text-neutral-100"
+            >
+              Harga (Rupiah)
+            </label>
+            <span className="text-xs text-[#4B5563] dark:text-neutral-400">
+              0 = tanpa nominal tetap
+            </span>
+          </div>
           <div className="relative">
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-neutral-600 dark:text-neutral-400">
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm sm:text-base font-bold text-[#4B5563] dark:text-neutral-400">
               Rp
             </span>
             <input
@@ -127,38 +132,35 @@ export function ConvertForm({
               value={parsedAmount.toLocaleString("id-ID")}
               onChange={(e) => handleAmountChange(e.target.value)}
               placeholder="0"
-              className="w-full min-h-[46px] pl-10 pr-16 py-2 rounded-lg border-2 border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 text-lg sm:text-xl font-extrabold tabular-nums text-neutral-900 dark:text-neutral-100 focus:border-qris-red focus:outline-none"
+              className="w-full min-h-[48px] pl-10 pr-20 py-2 rounded-xl border-2 border-[#DCE0E5] dark:border-[#343B44] bg-white dark:bg-[#14171A] text-xl sm:text-2xl font-extrabold tabular-nums text-[#1C242B] dark:text-neutral-100 focus:border-[#1E4D6B] dark:focus:border-[#7EB6D9] focus:outline-none"
             />
             {parsedAmount > 0 && (
               <button
                 type="button"
                 onClick={() => setAmount("0")}
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 min-h-[40px] px-2.5 rounded-md text-xs font-semibold text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 min-h-[40px] px-2.5 rounded-lg bg-[#F0EEE9] dark:bg-[#232830] text-xs sm:text-sm font-semibold text-[#1C242B] dark:text-neutral-200 hover:bg-[#E4E1DA] dark:hover:bg-[#2C333D]"
               >
                 Jadi 0
               </button>
             )}
           </div>
-          <p className="text-[11px] text-neutral-600 dark:text-neutral-400 mt-1">
-            Isi 0 jika ingin pembeli mengetik nominal sendiri saat scan.
-          </p>
 
-          <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+          <div className="mt-2 grid grid-cols-4 gap-1.5 sm:gap-2">
             {PRESET_AMOUNTS.map((preset) => (
               <button
-                key={preset}
+                key={preset.value}
                 type="button"
                 onClick={() => {
-                  setAmount(String(preset));
+                  setAmount(String(preset.value));
                   setFormError(null);
                 }}
-                className={`min-h-[44px] px-2 py-1.5 rounded-lg border text-xs font-bold tabular-nums transition-colors ${
-                  parsedAmount === preset
-                    ? "border-qris-red bg-qris-red-soft text-qris-red-dark dark:border-red-500 dark:bg-red-950/40 dark:text-red-300"
-                    : "text-neutral-800 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                className={`min-h-[44px] px-1.5 sm:px-3 py-1.5 rounded-xl border text-xs sm:text-sm font-bold tabular-nums transition-colors ${
+                  parsedAmount === preset.value
+                    ? "border-[#1E4D6B] bg-[#EAF2F7] text-[#1E4D6B] dark:border-[#7EB6D9] dark:bg-[#243444] dark:text-[#BAE0F5]"
+                    : "border-[#DCE0E5] bg-white dark:bg-[#1C2026] dark:border-[#2B3138] text-[#1C242B] dark:text-neutral-200 hover:bg-[#F0EEE9] dark:hover:bg-[#232830]"
                 }`}
               >
-                {formatRupiah(preset)}
+                {preset.shortLabel}
               </button>
             ))}
           </div>
@@ -166,24 +168,24 @@ export function ConvertForm({
 
         <div className="space-y-2 pt-2.5 border-t">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs sm:text-sm font-bold text-neutral-900 dark:text-neutral-100">
-              Biaya Tambahan (Opsional)
+            <span className="text-sm font-bold text-[#1C242B] dark:text-neutral-100">
+              Biaya Tambahan
             </span>
             {activeSaved && (
               <button
                 type="button"
                 onClick={handleSaveFee}
-                className="min-h-[36px] px-2 rounded-md text-[11px] font-semibold text-qris-red-dark dark:text-red-400 hover:bg-qris-red-soft dark:hover:bg-red-950/30 transition-colors"
+                className="min-h-[44px] px-2 rounded-lg text-xs sm:text-sm font-semibold text-[#1E4D6B] dark:text-[#93C5E3] hover:bg-[#EAF2F7] dark:hover:bg-[#243444] transition-colors"
               >
-                {feeSavedNotice ? "Biaya Disimpan" : "Simpan Bawaan"}
+                {feeSavedNotice ? "Disimpan" : "Simpan Bawaan"}
               </button>
             )}
           </div>
 
-          <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Jenis biaya tambahan">
+          <div className="grid grid-cols-3 gap-1.5 sm:gap-2" role="group" aria-label="Pilihan biaya tambahan">
             {(
               [
-                { id: "none", label: "Tanpa Biaya" },
+                { id: "none", label: "Tidak Ada" },
                 { id: "fixed", label: "Tambah Rp" },
                 { id: "percentage", label: "Tambah %" },
               ] as const
@@ -199,10 +201,10 @@ export function ConvertForm({
                     if (opt.id === "none") setFeeValue("");
                     setFormError(null);
                   }}
-                  className={`min-h-[44px] px-2 py-1.5 rounded-lg border text-[11px] sm:text-xs font-bold transition-colors ${
+                  className={`min-h-[44px] px-2 py-1.5 rounded-xl border text-xs sm:text-sm font-semibold transition-colors ${
                     selected
-                      ? "border-qris-red bg-qris-red-soft text-qris-red-dark dark:border-red-500 dark:bg-red-950/40 dark:text-red-300"
-                      : "border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                      ? "border-[#1E4D6B] bg-[#EAF2F7] text-[#1E4D6B] dark:border-[#7EB6D9] dark:bg-[#243444] dark:text-[#BAE0F5]"
+                      : "border-[#DCE0E5] bg-white dark:bg-[#1C2026] dark:border-[#2B3138] text-[#1C242B] dark:text-neutral-200 hover:bg-[#F0EEE9] dark:hover:bg-[#232830]"
                   }`}
                 >
                   {opt.label}
@@ -217,7 +219,7 @@ export function ConvertForm({
                 {feeType === "fixed" ? "Nominal biaya tambahan dalam Rupiah" : "Persentase biaya tambahan"}
               </label>
               <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs sm:text-sm font-bold text-neutral-600 dark:text-neutral-400">
+                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-[#4B5563] dark:text-neutral-400">
                   {feeType === "fixed" ? "Rp" : "%"}
                 </span>
                 <input
@@ -233,44 +235,44 @@ export function ConvertForm({
                   min="0"
                   max={feeType === "percentage" ? "100" : undefined}
                   step={feeType === "percentage" ? "0.1" : "1"}
-                  className="w-full min-h-[44px] pl-10 pr-3 py-2 rounded-lg border bg-white dark:bg-neutral-950 text-sm font-bold tabular-nums text-neutral-900 dark:text-neutral-100 focus:border-qris-red focus:outline-none"
+                  className="w-full min-h-[44px] pl-10 pr-3 py-2 rounded-xl border bg-white dark:bg-[#14171A] text-base font-bold tabular-nums text-[#1C242B] dark:text-neutral-100 focus:border-[#1E4D6B] dark:focus:border-[#7EB6D9] focus:outline-none"
                 />
               </div>
             </div>
           )}
         </div>
 
-        <div className="rounded-lg bg-neutral-50 dark:bg-neutral-950/60 border p-2.5 sm:p-3 space-y-1 text-xs tabular-nums">
-          <div className="flex justify-between text-neutral-700 dark:text-neutral-300">
-            <span>Harga Barang / Jasa</span>
-            <span className="font-semibold">
-              {parsedAmount > 0 ? formatRupiah(summary.baseAmount) : "Rp 0 (Bebas)"}
-            </span>
+        {(parsedAmount > 0 || summary.feeAmount > 0) && (
+          <div className="rounded-xl bg-[#F0EEE9] dark:bg-[#14171A] border px-3 py-2.5 space-y-1 text-sm tabular-nums">
+            {parsedAmount > 0 && summary.feeAmount > 0 && (
+              <div className="flex justify-between text-xs sm:text-sm text-[#4B5563] dark:text-neutral-300">
+                <span>Harga</span>
+                <span className="font-semibold">{formatRupiah(summary.baseAmount)}</span>
+              </div>
+            )}
+            {summary.feeAmount > 0 && (
+              <div className="flex justify-between text-xs sm:text-sm text-[#4B5563] dark:text-neutral-300">
+                <span>Biaya ({feeType === "percentage" ? `${parsedFee}%` : "Tetap"})</span>
+                <span className="font-semibold">+{formatRupiah(summary.feeAmount)}</span>
+              </div>
+            )}
+            {parsedAmount > 0 && (
+              <div
+                className={`flex justify-between font-extrabold text-sm sm:text-base text-[#1C242B] dark:text-neutral-100 ${
+                  summary.feeAmount > 0 ? "pt-1.5 border-t" : ""
+                }`}
+              >
+                <span>Total Bayar</span>
+                <span>{formatRupiah(summary.totalAmount)}</span>
+              </div>
+            )}
           </div>
-          {summary.feeAmount > 0 && (
-            <div className="flex justify-between text-neutral-700 dark:text-neutral-300">
-              <span>
-                Biaya Tambahan ({feeType === "percentage" ? `${parsedFee}%` : "Tetap"})
-              </span>
-              <span className="font-semibold">+{formatRupiah(summary.feeAmount)}</span>
-            </div>
-          )}
-          <div className="flex justify-between pt-1 border-t font-extrabold text-xs sm:text-sm text-neutral-900 dark:text-neutral-100">
-            <span>Total Dibayar Pembeli</span>
-            <span>
-              {parsedAmount > 0
-                ? formatRupiah(summary.totalAmount)
-                : summary.feeAmount > 0
-                  ? `Nominal + ${formatRupiah(summary.feeAmount)}`
-                  : "Rp 0 (Isi saat scan)"}
-            </span>
-          </div>
-        </div>
+        )}
 
         {formError && (
           <div
             role="alert"
-            className="rounded-lg border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 p-2.5 text-xs text-red-800 dark:text-red-300"
+            className="rounded-xl border border-red-300 dark:border-red-900 bg-red-50 dark:bg-red-950/40 p-3 text-sm text-red-900 dark:text-red-200"
           >
             {formError}
           </div>
@@ -278,7 +280,7 @@ export function ConvertForm({
 
         <button
           type="submit"
-          className="w-full min-h-[46px] sm:min-h-[50px] px-4 py-2.5 rounded-lg bg-qris-red hover:bg-qris-red-dark active:scale-[0.99] text-white text-sm font-bold transition-colors"
+          className="w-full min-h-[48px] sm:min-h-[52px] px-4 py-2.5 rounded-xl bg-[#1E4D6B] hover:bg-[#163B52] border border-[#1E4D6B] dark:bg-[#286287] dark:border-[#3A7CA5] dark:hover:bg-[#3175A0] active:scale-[0.99] text-white text-sm sm:text-base font-bold transition-colors"
         >
           Tampilkan QRIS
         </button>

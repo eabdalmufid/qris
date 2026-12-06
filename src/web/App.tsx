@@ -363,13 +363,13 @@ export default function App() {
         onTriggerInstall={handleTriggerInstall}
       />
 
-      <main className="flex-1 w-full max-w-5xl mx-auto px-3 sm:px-6 py-3 sm:py-5">
-        <h1 className="page-title font-extrabold tracking-tight text-neutral-900 dark:text-neutral-100 mb-2.5 sm:mb-4">
+      <main className="flex-1 w-full max-w-5xl mx-auto px-3 sm:px-6 py-2.5 sm:py-5">
+        {/* <h1 className="page-title font-extrabold tracking-tight text-[#1C242B] dark:text-neutral-100 mb-2 sm:mb-4">
           Buat QRIS Pembayaran
-        </h1>
+        </h1> */}
 
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] gap-3 sm:gap-5 lg:gap-6 items-start">
-          <div className="space-y-3 sm:space-y-4 min-w-0">
+          <div className="space-y-2.5 sm:space-y-4 min-w-0">
             <SavedQRISList
               items={savedItems}
               activeId={activeId}
@@ -410,9 +410,9 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setMobilePreviewOpen(true)}
-                className="w-full min-h-[44px] px-4 py-2 rounded-lg border bg-white dark:bg-neutral-900 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-xs font-bold text-neutral-900 dark:text-neutral-100 transition-colors"
+                className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border bg-white dark:bg-[#1C2026] hover:bg-[#F0EEE9] dark:hover:bg-[#232830] text-sm font-bold text-[#1C242B] dark:text-neutral-100 transition-colors"
               >
-                Buka Kartu QRIS Terakhir
+                Lihat Kartu QRIS Terakhir
               </button>
             )}
           </div>
@@ -430,7 +430,7 @@ export default function App() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="qris-result-heading"
-          className="fixed inset-0 z-50 bg-qris-paper dark:bg-neutral-950 overflow-y-auto px-3 pt-3 pb-6 safe-pb"
+          className="fixed inset-0 z-50 bg-[#F7F5F0] dark:bg-[#14171A] overflow-y-auto px-4 pt-3 pb-6 safe-pb"
         >
           <QRISPosterCard
             qrisString={result}

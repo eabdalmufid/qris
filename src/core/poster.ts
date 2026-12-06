@@ -51,7 +51,7 @@ function wrapTextLines(
   return lines.length > 0 ? lines : [text];
 }
 
-// Renders a printable Indonesian QRIS standee card onto a canvas for mobile PNG download.
+// Renders a clean Indonesian QRIS standee card onto a canvas for mobile PNG download.
 export async function renderQRISPosterCanvas(
   qrisString: string,
   parsed: QRISData
@@ -67,8 +67,8 @@ export async function renderQRISPosterCanvas(
     throw new Error("Canvas tidak didukung di perangkat ini.");
   }
 
-  // Outer paper background
-  ctx.fillStyle = "#F6F5F2";
+  // Outer warm paper background
+  ctx.fillStyle = "#F7F5F0";
   ctx.fillRect(0, 0, width, height);
 
   // Main white QRIS standee card
@@ -84,27 +84,23 @@ export async function renderQRISPosterCanvas(
   ctx.stroke();
   ctx.clip();
 
-  // Signature QRIS diagonal corner accents (top-right red, bottom-left charcoal + red)
-  ctx.fillStyle = "#C8161D";
+  // Top-right and bottom-left solid red corner accents
+  // Top-right and bottom-left compact solid red corner accents
+  ctx.fillStyle = "#B92B2B";
   ctx.beginPath();
   ctx.moveTo(pad + cardW - 190, pad);
+  ctx.moveTo(pad + cardW - 105, pad);
   ctx.lineTo(pad + cardW, pad);
   ctx.lineTo(pad + cardW, pad + 190);
+  ctx.lineTo(pad + cardW, pad + 105);
   ctx.closePath();
   ctx.fill();
 
-  ctx.fillStyle = "#171717";
   ctx.beginPath();
   ctx.moveTo(pad, pad + cardH - 140);
   ctx.lineTo(pad + 140, pad + cardH);
-  ctx.lineTo(pad, pad + cardH);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.fillStyle = "#C8161D";
-  ctx.beginPath();
-  ctx.moveTo(pad, pad + cardH - 84);
-  ctx.lineTo(pad + 84, pad + cardH);
+  ctx.moveTo(pad, pad + cardH - 105);
+  ctx.lineTo(pad + 105, pad + cardH);
   ctx.lineTo(pad, pad + cardH);
   ctx.closePath();
   ctx.fill();
@@ -116,14 +112,13 @@ export async function renderQRISPosterCanvas(
   ctx.textAlign = "left";
   ctx.fillText("QRIS", contentLeft, pad + 92);
 
-  ctx.fillStyle = "#C8161D";
+  ctx.fillStyle = "#B92B2B";
   ctx.fillRect(contentLeft, pad + 108, 124, 6);
 
   ctx.fillStyle = "#404040";
   ctx.font = "600 22px system-ui, -apple-system, sans-serif";
   ctx.fillText("QR Code Standar Pembayaran Nasional", contentLeft, pad + 146);
 
-  // Divider below header
   ctx.strokeStyle = "#E5E5E5";
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -163,28 +158,6 @@ export async function renderQRISPosterCanvas(
     cursorY += 34;
   }
 
-  // QR code canvas
-  const qrCanvas = document.createElement("canvas");
-  await QRCode.toCanvas(qrCanvas, qrisString, {
-    width: 470,
-    margin: 2,
-    color: { dark: "#000000", light: "#FFFFFF" },
-    errorCorrectionLevel: "M",
-  });
-
-  const qrSize = 470;
-  const qrX = centerX - qrSize / 2;
-  const qrY = Math.max(cursorY + 18, pad + 350);
-
-  drawRoundedRect(ctx, qrX - 18, qrY - 18, qrSize + 36, qrSize + 36, 20);
-  ctx.fillStyle = "#FFFFFF";
-  ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = "#E5E5E5";
-  ctx.stroke();
-  ctx.drawImage(qrCanvas, qrX, qrY, qrSize, qrSize);
-
-  // Payment nominal & optional fee box
   const amountNum = Number(parsed.amount ?? 0);
   const feeType =
     parsed.tipIndicator === "fixed"
@@ -199,46 +172,85 @@ export async function renderQRISPosterCanvas(
         ? Number(parsed.tipPercentage ?? 0)
         : 0;
   const summary = calculateFeeSummary(amountNum, feeType, feeVal);
+  const hasNominal = summary.baseAmount > 0;
+  const hasFee = feeType !== "none" && feeVal > 0;
 
-  const boxY = qrY + qrSize + 44;
-  const boxW = cardW - 104;
-  const boxH = feeType === "none" ? 118 : 162;
-  const boxX = pad + 52;
+  const qrSize = hasNominal || hasFee ? 470 : 520;
+  const qrCanvas = document.createElement("canvas");
+  await QRCode.toCanvas(qrCanvas, qrisString, {
+    width: qrSize,
+    margin: 2,
+    color: { dark: "#000000", light: "#FFFFFF" },
+    errorCorrectionLevel: "M",
+  });
 
-  drawRoundedRect(ctx, boxX, boxY, boxW, boxH, 18);
-  ctx.fillStyle = "#FEF2F2";
+  const qrX = centerX - qrSize / 2;
+  const qrY = Math.max(cursorY + (hasNominal || hasFee ? 18 : 36), pad + 350);
+
+  drawRoundedRect(ctx, qrX - 18, qrY - 18, qrSize + 36, qrSize + 36, 20);
+  ctx.fillStyle = "#FFFFFF";
   ctx.fill();
   ctx.lineWidth = 2;
-  ctx.strokeStyle = "#FECACA";
+  ctx.strokeStyle = "#E5E5E5";
   ctx.stroke();
+  ctx.drawImage(qrCanvas, qrX, qrY, qrSize, qrSize);
 
-  ctx.fillStyle = "#9F1117";
-  ctx.font = "700 20px system-ui, -apple-system, sans-serif";
-  ctx.fillText("NOMINAL PEMBAYARAN", centerX, boxY + 38);
+  if (hasNominal) {
+    const boxY = qrY + qrSize + 44;
+    const boxW = cardW - 104;
+    const boxH = hasFee ? 162 : 118;
+    const boxX = pad + 52;
 
-  ctx.fillStyle = "#171717";
-  ctx.font = "800 44px system-ui, -apple-system, sans-serif";
-  ctx.fillText(
-    summary.baseAmount > 0 ? formatRupiah(summary.baseAmount) : "Rp 0 (Isi di Aplikasi)",
-    centerX,
-    boxY + 92
-  );
+    drawRoundedRect(ctx, boxX, boxY, boxW, boxH, 18);
+    ctx.fillStyle = "#FDF2F2";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#FECACA";
+    ctx.stroke();
 
-  if (feeType !== "none" && feeVal > 0) {
-    const feeText =
-      summary.baseAmount > 0
-        ? feeType === "fixed"
+    ctx.fillStyle = "#941F1F";
+    ctx.font = "700 20px system-ui, -apple-system, sans-serif";
+    ctx.fillText("NOMINAL PEMBAYARAN", centerX, boxY + 38);
+
+    ctx.fillStyle = "#171717";
+    ctx.font = "800 44px system-ui, -apple-system, sans-serif";
+    ctx.fillText(formatRupiah(summary.baseAmount), centerX, boxY + 92);
+
+    if (hasFee) {
+      const feeText =
+        feeType === "fixed"
           ? `+ Biaya layanan ${formatRupiah(feeVal)} (Total ${formatRupiah(summary.totalAmount)})`
-          : `+ Biaya layanan ${feeVal}% (${formatRupiah(summary.feeAmount)}, Total ${formatRupiah(summary.totalAmount)})`
-        : feeType === "fixed"
-          ? `+ Biaya layanan ${formatRupiah(feeVal)}`
-          : `+ Biaya layanan ${feeVal}%`;
-    ctx.fillStyle = "#525252";
-    ctx.font = "600 21px system-ui, -apple-system, sans-serif";
-    ctx.fillText(feeText, centerX, boxY + 134);
+          : `+ Biaya layanan ${feeVal}% (${formatRupiah(summary.feeAmount)}, Total ${formatRupiah(summary.totalAmount)})`;
+      ctx.fillStyle = "#525252";
+      ctx.font = "600 21px system-ui, -apple-system, sans-serif";
+      ctx.fillText(feeText, centerX, boxY + 134);
+    }
+  } else if (hasFee) {
+    const boxY = qrY + qrSize + 44;
+    const boxW = cardW - 104;
+    const boxH = 114;
+    const boxX = pad + 52;
+
+    drawRoundedRect(ctx, boxX, boxY, boxW, boxH, 18);
+    ctx.fillStyle = "#FDF2F2";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#FECACA";
+    ctx.stroke();
+
+    ctx.fillStyle = "#941F1F";
+    ctx.font = "700 20px system-ui, -apple-system, sans-serif";
+    ctx.fillText("BIAYA LAYANAN", centerX, boxY + 38);
+
+    ctx.fillStyle = "#171717";
+    ctx.font = "800 38px system-ui, -apple-system, sans-serif";
+    ctx.fillText(
+      feeType === "fixed" ? `+ ${formatRupiah(feeVal)}` : `+ ${feeVal}%`,
+      centerX,
+      boxY + 88
+    );
   }
 
-  // Footer caption inside standee
   ctx.fillStyle = "#525252";
   ctx.font = "500 20px system-ui, -apple-system, sans-serif";
   ctx.fillText("Scan dengan aplikasi pembayaran yang mendukung QRIS", centerX, pad + cardH - 58);
@@ -246,4 +258,3 @@ export async function renderQRISPosterCanvas(
   ctx.restore();
   return canvas;
 }
-

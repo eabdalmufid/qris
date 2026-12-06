@@ -1,21 +1,26 @@
 {
-  "name": "QRIS Dinamis",
-  "short_name": "QRIS Dinamis",
-  "description": "Simpan QRIS lokal, atur harga dan biaya layanan opsional, lalu unduh kartu QRIS dinamis.",
+  "name": "QRIS",
+  "short_name": "QRIS",
+  "description": "Aplikasi sederhana dan jelas untuk menyimpan QRIS di HP, mengatur harga dan biaya tambahan, lalu menampilkan atau mengunduh kartu QRIS.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#F6F5F2",
-  "theme_color": "#C8161D",
+  "background_color": "#F7F5F0",
+  "theme_color": "#1E4D6B",
   "lang": "id",
   "icons": [
     {
       "src": "./icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
     }
   ]
 }
-

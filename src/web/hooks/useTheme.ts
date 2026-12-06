@@ -1,15 +1,14 @@
 import { useState, useEffect } from "react";
 
+// Default to calm light mode so everyday and senior users get soft paper readability first.
 export function useTheme() {
   const [dark, setDark] = useState(() => {
     if (typeof window === "undefined") return false;
     try {
-      const saved = localStorage.getItem("qris_theme");
-      if (saved === "dark" || saved === "light") return saved === "dark";
+      return localStorage.getItem("qris_theme") === "dark";
     } catch {
-      // Ignore storage access errors and fall back to media preference.
+      return false;
     }
-    return window.matchMedia("(prefers-color-scheme: dark)").matches;
   });
 
   useEffect(() => {
@@ -24,4 +23,3 @@ export function useTheme() {
 
   return { dark, toggle: () => setDark((prev) => !prev) };
 }
-

@@ -6,12 +6,23 @@ export default {
   theme: {
     extend: {
       colors: {
+        calm: {
+          bg: "#F7F5F0",
+          surface: "#FFFFFF",
+          subtle: "#F0EEE9",
+          ink: "#1C242B",
+          muted: "#4B5563",
+          border: "#DCE0E5",
+          primary: "#1E4D6B",
+          "primary-hover": "#163B52",
+          "primary-soft": "#EAF2F7",
+          success: "#2E6F40",
+          "success-soft": "#EAF4ED",
+        },
         qris: {
-          red: "#C8161D",
-          "red-dark": "#9F1117",
-          "red-soft": "#FEF2F2",
-          ink: "#171717",
-          paper: "#F6F5F2",
+          red: "#B92B2B",
+          "red-dark": "#941F1F",
+          "red-soft": "#FDF2F2",
         },
       },
       fontFamily: {
@@ -38,4 +49,3 @@ export default {
   },
   plugins: [],
 } satisfies Config;
-

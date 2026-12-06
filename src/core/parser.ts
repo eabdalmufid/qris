@@ -126,6 +126,18 @@ export function parseQRIS(qrisString: string): QRISData {
   const nmid = tag51?.fields.find((f) => f.tag === "02")?.value;
   const primaryAcquirer = merchantAccountInfo.find((info) => info.tag !== "51") ?? merchantAccountInfo[0];
 
+  // First 8 digits of acquirer merchant PAN (sub-tag 01) identify the NNS printer code.
+  const panValue = primaryAcquirer?.fields.find((f) => f.tag === "01")?.value ?? "";
+  const nnsMatch = panValue.match(/^(\d{8})/);
+  const issuerNns = nnsMatch ? nnsMatch[1] : undefined;
+
+  // Tag 62 sub-tag 07 (Terminal Label) or 03 (Store Label) holds codes like "A01".
+  const additionalChildren = findTag("62")?.children ?? [];
+  const terminalLabel =
+    additionalChildren.find((c) => c.tag === "07")?.value ||
+    additionalChildren.find((c) => c.tag === "03")?.value ||
+    undefined;
+
   return {
     version: findTag("00")?.value ?? "01",
     method,
@@ -141,6 +153,8 @@ export function parseQRIS(qrisString: string): QRISData {
     merchantCity: findTag("60")?.value ?? "",
     postalCode: findTag("61")?.value ?? "",
     nmid: nmid || undefined,
+    terminalLabel,
+    issuerNns,
     acquirer: primaryAcquirer ? formatAcquirerLabel(primaryAcquirer.globallyUniqueId) : undefined,
     additionalData: findTag("62")?.children,
     crc: findTag("63")?.value ?? "",

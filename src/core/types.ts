@@ -29,6 +29,8 @@ export interface QRISData {
   merchantCity: string;
   postalCode: string;
   nmid?: string;
+  terminalLabel?: string;
+  issuerNns?: string;
   acquirer?: string;
   additionalData?: TLV[];
   crc: string;

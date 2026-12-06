@@ -3,31 +3,29 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#C8161D" />
+    <meta name="theme-color" content="#1E4D6B" />
     <meta
       name="description"
-      content="Aplikasi web untuk menyimpan QRIS secara lokal, mengatur nominal harga dan biaya layanan opsional, lalu mengunduh kartu QRIS dinamis di HP."
+      content="Aplikasi sederhana dan jelas untuk menyimpan QRIS di HP, mengatur harga dan biaya tambahan, lalu menampilkan atau mengunduh kartu QRIS."
     />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="apple-mobile-web-app-title" content="QRIS Dinamis" />
+    <meta name="apple-mobile-web-app-title" content="QRIS" />
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
     <link rel="apple-touch-icon" href="./icon.svg" />
     <link rel="manifest" href="./manifest.webmanifest" />
-    <title>QRIS Dinamis: Ubah QRIS Statis &amp; Simpan Lokal</title>
+    <title>QRIS Dinamis: Ubah Harga &amp; Simpan QRIS</title>
     <script>
       (function () {
         try {
-          var saved = localStorage.getItem("qris_theme");
-          var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-          if (saved === "dark" || (!saved && prefersDark)) {
+          if (localStorage.getItem("qris_theme") === "dark") {
             document.documentElement.classList.add("dark");
           }
         } catch (e) {}
       })();
     </script>
   </head>
-  <body class="bg-qris-paper text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100 antialiased">
+  <body class="bg-[#F7F5F0] text-[#1C242B] dark:bg-[#14171A] dark:text-neutral-100 antialiased">
     <div id="root"></div>
     <script type="module" src="/src/web/main.tsx"></script>
   </body>
