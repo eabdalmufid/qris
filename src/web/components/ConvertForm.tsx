@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  EMVCO_MERCHANT_NAME_MAX_LENGTH,
+  MERCHANT_NAME_MAX_LENGTH,
   calculateFeeSummary,
   formatRupiah,
   validateMerchantName,
@@ -10,57 +12,144 @@ interface Props {
   parsed: QRISData;
   activeSaved: SavedQRIS | null;
   activeMerchantName: string;
-  onConvert: (options: ConvertOptions) => void;
+  amount: string;
+  feeType: FeeType;
+  feeValue: string;
+  onAmountChange: (val: string) => void;
+  onFeeTypeChange: (type: FeeType) => void;
+  onFeeValueChange: (val: string) => void;
+  onConvert: (options: ConvertOptions) => string | null;
   onSaveFeeDefault: (feeType: FeeType, feeValue: string) => void;
+  isModal?: boolean;
+  onCloseModal?: () => void;
+  inputRef?: React.RefObject<HTMLInputElement | null>;
 }
 
-const PRESET_AMOUNTS = [
-  { value: 0, shortLabel: "Rp 0" },
-  { value: 10000, shortLabel: "10 rb" },
-  { value: 20000, shortLabel: "20 rb" },
-  { value: 50000, shortLabel: "50 rb" },
-];
+const KEYPAD_KEYS = [
+  { key: "1", label: "1" },
+  { key: "2", label: "2" },
+  { key: "3", label: "3" },
+  { key: "4", label: "4" },
+  { key: "5", label: "5" },
+  { key: "6", label: "6" },
+  { key: "7", label: "7" },
+  { key: "8", label: "8" },
+  { key: "9", label: "9" },
+  { key: "0", label: "0" },
+  { key: "000", label: "000" },
+  { key: "backspace", label: "Hapus angka" },
+] as const;
+
+const MAX_AMOUNT = 2_000_000;
+const MAX_AMOUNT_DIGITS = 7;
 
 export function ConvertForm({
   parsed,
   activeSaved,
   activeMerchantName,
+  amount,
+  feeType,
+  feeValue,
+  onAmountChange,
+  onFeeTypeChange,
+  onFeeValueChange,
   onConvert,
   onSaveFeeDefault,
+  isModal = false,
+  onCloseModal,
+  inputRef,
 }: Props) {
-  const [amount, setAmount] = useState("0");
-  const [feeType, setFeeType] = useState<FeeType>("none");
-  const [feeValue, setFeeValue] = useState("");
+  const localInputRef = useRef<HTMLInputElement>(null);
+  const effectiveInputRef = inputRef ?? localInputRef;
+
+  const [showFeeOptions, setShowFeeOptions] = useState(feeType !== "none");
+  const [limitNotice, setLimitNotice] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [feeSavedNotice, setFeeSavedNotice] = useState(false);
 
   useEffect(() => {
-    if (activeSaved) {
-      setFeeType(activeSaved.defaultFeeType);
-      setFeeValue(activeSaved.defaultFeeValue);
-    } else {
-      setFeeType("none");
-      setFeeValue("");
-    }
-    setFeeSavedNotice(false);
+    setShowFeeOptions(feeType !== "none");
+    setLimitNotice(false);
     setFormError(null);
+    setFeeSavedNotice(false);
   }, [activeSaved?.id]);
 
-  const parsedAmount = amount.trim() === "" ? 0 : Number(amount.replace(/\D/g, "")) || 0;
+  useEffect(() => {
+    if (isModal) {
+      const timer = setTimeout(() => {
+        effectiveInputRef.current?.focus();
+      }, 60);
+      return () => clearTimeout(timer);
+    }
+  }, [isModal, effectiveInputRef]);
+
+  const cleanDigits = amount.replace(/\D/g, "");
+  const parsedAmount = cleanDigits === "" ? 0 : Number(cleanDigits) || 0;
   const parsedFee = parseFloat(feeValue) || 0;
   const summary = calculateFeeSummary(parsedAmount, feeType, parsedFee);
 
-  const handleAmountChange = (raw: string) => {
+  const handleRawAmountChange = (raw: string) => {
     const digitsOnly = raw.replace(/\D/g, "");
-    setAmount(digitsOnly);
+    if (digitsOnly === "") {
+      onAmountChange("0");
+      setLimitNotice(false);
+      setFormError(null);
+      return;
+    }
+    const numeric = Number(digitsOnly);
+    if (numeric > MAX_AMOUNT) {
+      onAmountChange(String(MAX_AMOUNT));
+      setLimitNotice(true);
+      setFormError(null);
+      return;
+    }
+    onAmountChange(String(numeric));
+    setLimitNotice(false);
     setFormError(null);
+  };
+
+  const handleKeypadPress = (key: string) => {
+    setFormError(null);
+    if (key === "backspace") {
+      setLimitNotice(false);
+      if (cleanDigits.length <= 1 || parsedAmount === 0) {
+        onAmountChange("0");
+      } else {
+        const next = cleanDigits.slice(0, -1);
+        onAmountChange(next === "" ? "0" : String(Number(next)));
+      }
+      return;
+    }
+
+    const base = parsedAmount === 0 ? "" : cleanDigits;
+    const nextRaw = base + key;
+    if (nextRaw === "" || Number(nextRaw) === 0) {
+      onAmountChange("0");
+      setLimitNotice(false);
+      return;
+    }
+    if (nextRaw.length > MAX_AMOUNT_DIGITS || Number(nextRaw) > MAX_AMOUNT) {
+      setLimitNotice(true);
+      return;
+    }
+    setLimitNotice(false);
+    onAmountChange(String(Number(nextRaw)));
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
+    if (parsedAmount > MAX_AMOUNT) {
+      setLimitNotice(true);
+      return;
+    }
+
     const trimmedMerchant = (activeMerchantName || parsed.merchantName).trim();
-    const merchantErr = validateMerchantName(trimmedMerchant);
+    const isUnmodifiedBankName = trimmedMerchant === parsed.merchantName.trim();
+    const maxLen = isUnmodifiedBankName
+      ? Math.max(EMVCO_MERCHANT_NAME_MAX_LENGTH, parsed.merchantName.trim().length)
+      : MERCHANT_NAME_MAX_LENGTH;
+    const merchantErr = validateMerchantName(trimmedMerchant, maxLen);
     if (merchantErr) {
       setFormError(merchantErr);
       return;
@@ -84,7 +173,10 @@ export function ConvertForm({
     }
 
     setFormError(null);
-    onConvert(options);
+    const convertErr = onConvert(options);
+    if (convertErr) {
+      setFormError(convertErr);
+    }
   };
 
   const handleSaveFee = () => {
@@ -97,182 +189,199 @@ export function ConvertForm({
   return (
     <section
       aria-labelledby="price-form-heading"
-      className="rounded-2xl border bg-white dark:bg-[#1C2026] overflow-hidden"
+      className={`bg-white dark:bg-[#1A2028] overflow-hidden ${
+        isModal
+          ? "rounded-t-2xl sm:rounded-2xl shadow-xl safe-pb"
+          : "rounded-2xl border border-[#CBD5E1] dark:border-[#64748B] shadow-sm"
+      }`}
     >
-      <div className="px-3 py-2.5 sm:px-4 sm:py-3 border-b bg-[#F0EEE9] dark:bg-[#232830]">
+      {isModal && (
+        <div className="pt-2.5 flex justify-center sm:hidden" aria-hidden="true">
+          <span className="w-10 h-1 rounded-full bg-[#CBD5E1] dark:bg-[#64748B]" />
+        </div>
+      )}
+
+      <div className="relative px-4 pt-3 pb-2 flex items-center justify-center">
         <h2
           id="price-form-heading"
-          className="text-sm sm:text-base font-bold text-[#1C242B] dark:text-neutral-100"
+          className="text-base font-bold text-[#141B22] dark:text-[#F1F5F9]"
         >
-          Masukkan Harga Pembayaran
+          Atur Harga
         </h2>
+
+        {isModal && onCloseModal && (
+          <button
+            type="button"
+            onClick={onCloseModal}
+            aria-label="Tutup pengaturan harga"
+            className="absolute right-2 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#475569] dark:text-[#CBD5E1] hover:bg-[#E8EDF3] dark:hover:bg-[#232B35] transition-colors"
+          >
+            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        )}
       </div>
 
-      <form onSubmit={handleSubmit} className="p-3 sm:p-4 space-y-3">
+      <form onSubmit={handleSubmit} className="px-5 pt-2 pb-5 space-y-4">
         <div>
-          <div className="flex items-center justify-between gap-2 mb-1">
+          <div className="flex items-center justify-between gap-2">
             <label
               htmlFor="qris-amount-input"
-              className="text-sm font-bold text-[#1C242B] dark:text-neutral-100"
+              className="text-xs font-medium text-[#475569] dark:text-[#CBD5E1]"
             >
-              Harga (Rupiah)
+              Jumlah
             </label>
-            <span className="text-xs text-[#4B5563] dark:text-neutral-400">
-              0 = tanpa nominal tetap
-            </span>
+            <button
+              type="button"
+              onClick={() => setShowFeeOptions((prev) => !prev)}
+              aria-expanded={showFeeOptions}
+              className="min-h-[44px] px-2.5 -mr-2 rounded-lg text-xs font-semibold text-[#0E4D8A] dark:text-[#7AB8F5] hover:bg-[#E8EDF3] dark:hover:bg-[#232B35] transition-colors"
+            >
+              {feeType !== "none" && parsedFee > 0
+                ? `Biaya +${feeType === "percentage" ? `${parsedFee}%` : formatRupiah(parsedFee)}`
+                : showFeeOptions
+                  ? "Tutup biaya"
+                  : "+ Biaya"}
+            </button>
           </div>
-          <div className="relative">
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm sm:text-base font-bold text-[#4B5563] dark:text-neutral-400">
+
+          <div className="amount-field flex items-baseline border-b-2 border-[#CBD5E1] dark:border-[#64748B] py-1.5 transition-colors">
+            <span className="text-2xl sm:text-3xl font-semibold text-[#141B22] dark:text-[#F1F5F9] mr-1 select-none">
               Rp
             </span>
             <input
+              ref={effectiveInputRef}
               id="qris-amount-input"
               type="text"
-              inputMode="numeric"
+              inputMode={isModal ? "none" : "numeric"}
               value={parsedAmount.toLocaleString("id-ID")}
-              onChange={(e) => handleAmountChange(e.target.value)}
+              onChange={(e) => handleRawAmountChange(e.target.value)}
               placeholder="0"
-              className="w-full min-h-[48px] pl-10 pr-20 py-2 rounded-xl border-2 border-[#DCE0E5] dark:border-[#343B44] bg-white dark:bg-[#14171A] text-xl sm:text-2xl font-extrabold tabular-nums text-[#1C242B] dark:text-neutral-100 focus:border-[#1E4D6B] dark:focus:border-[#7EB6D9] focus:outline-none"
+              className="w-full bg-transparent text-3xl sm:text-4xl font-bold tabular-nums text-[#141B22] dark:text-[#F1F5F9]"
             />
-            {parsedAmount > 0 && (
-              <button
-                type="button"
-                onClick={() => setAmount("0")}
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 min-h-[40px] px-2.5 rounded-lg bg-[#F0EEE9] dark:bg-[#232830] text-xs sm:text-sm font-semibold text-[#1C242B] dark:text-neutral-200 hover:bg-[#E4E1DA] dark:hover:bg-[#2C333D]"
-              >
-                Jadi 0
-              </button>
-            )}
           </div>
 
-          <div className="mt-2 grid grid-cols-4 gap-1.5 sm:gap-2">
-            {PRESET_AMOUNTS.map((preset) => (
-              <button
-                key={preset.value}
-                type="button"
-                onClick={() => {
-                  setAmount(String(preset.value));
-                  setFormError(null);
-                }}
-                className={`min-h-[44px] px-1.5 sm:px-3 py-1.5 rounded-xl border text-xs sm:text-sm font-bold tabular-nums transition-colors ${
-                  parsedAmount === preset.value
-                    ? "border-[#1E4D6B] bg-[#EAF2F7] text-[#1E4D6B] dark:border-[#7EB6D9] dark:bg-[#243444] dark:text-[#BAE0F5]"
-                    : "border-[#DCE0E5] bg-white dark:bg-[#1C2026] dark:border-[#2B3138] text-[#1C242B] dark:text-neutral-200 hover:bg-[#F0EEE9] dark:hover:bg-[#232830]"
-                }`}
-              >
-                {preset.shortLabel}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="space-y-2 pt-2.5 border-t">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-sm font-bold text-[#1C242B] dark:text-neutral-100">
-              Biaya Tambahan
-            </span>
-            {activeSaved && (
-              <button
-                type="button"
-                onClick={handleSaveFee}
-                className="min-h-[44px] px-2 rounded-lg text-xs sm:text-sm font-semibold text-[#1E4D6B] dark:text-[#93C5E3] hover:bg-[#EAF2F7] dark:hover:bg-[#243444] transition-colors"
-              >
-                {feeSavedNotice ? "Disimpan" : "Simpan Bawaan"}
-              </button>
-            )}
-          </div>
-
-          <div className="grid grid-cols-3 gap-1.5 sm:gap-2" role="group" aria-label="Pilihan biaya tambahan">
-            {(
-              [
-                { id: "none", label: "Tidak Ada" },
-                { id: "fixed", label: "Tambah Rp" },
-                { id: "percentage", label: "Tambah %" },
-              ] as const
-            ).map((opt) => {
-              const selected = feeType === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => {
-                    setFeeType(opt.id);
-                    if (opt.id === "none") setFeeValue("");
-                    setFormError(null);
-                  }}
-                  className={`min-h-[44px] px-2 py-1.5 rounded-xl border text-xs sm:text-sm font-semibold transition-colors ${
-                    selected
-                      ? "border-[#1E4D6B] bg-[#EAF2F7] text-[#1E4D6B] dark:border-[#7EB6D9] dark:bg-[#243444] dark:text-[#BAE0F5]"
-                      : "border-[#DCE0E5] bg-white dark:bg-[#1C2026] dark:border-[#2B3138] text-[#1C242B] dark:text-neutral-200 hover:bg-[#F0EEE9] dark:hover:bg-[#232830]"
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-
-          {feeType !== "none" && (
-            <div>
-              <label htmlFor="qris-fee-input" className="sr-only">
-                {feeType === "fixed" ? "Nominal biaya tambahan dalam Rupiah" : "Persentase biaya tambahan"}
-              </label>
-              <div className="relative">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-[#4B5563] dark:text-neutral-400">
-                  {feeType === "fixed" ? "Rp" : "%"}
-                </span>
-                <input
-                  id="qris-fee-input"
-                  type="number"
-                  inputMode={feeType === "percentage" ? "decimal" : "numeric"}
-                  value={feeValue}
-                  onChange={(e) => {
-                    setFeeValue(e.target.value);
-                    setFormError(null);
-                  }}
-                  placeholder={feeType === "fixed" ? "Misal: 1000" : "Misal: 0.7"}
-                  min="0"
-                  max={feeType === "percentage" ? "100" : undefined}
-                  step={feeType === "percentage" ? "0.1" : "1"}
-                  className="w-full min-h-[44px] pl-10 pr-3 py-2 rounded-xl border bg-white dark:bg-[#14171A] text-base font-bold tabular-nums text-[#1C242B] dark:text-neutral-100 focus:border-[#1E4D6B] dark:focus:border-[#7EB6D9] focus:outline-none"
-                />
-              </div>
-            </div>
+          {limitNotice && (
+            <p role="status" className="text-xs font-medium text-[#991B1B] dark:text-[#FCA5A5] mt-1.5">
+              Maksimal Rp 2.000.000
+            </p>
           )}
         </div>
 
-        {(parsedAmount > 0 || summary.feeAmount > 0) && (
-          <div className="rounded-xl bg-[#F0EEE9] dark:bg-[#14171A] border px-3 py-2.5 space-y-1 text-sm tabular-nums">
+        {showFeeOptions && (
+          <div className="rounded-xl bg-[#F3F5F8] dark:bg-[#12161B] p-3 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-[#475569] dark:text-[#CBD5E1]">
+                Biaya
+              </span>
+              {activeSaved && (
+                <button
+                  type="button"
+                  onClick={handleSaveFee}
+                  className="text-xs font-semibold text-[#0E4D8A] dark:text-[#7AB8F5]"
+                >
+                  {feeSavedNotice ? "Disimpan" : "Simpan"}
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-3 gap-2" role="group" aria-label="Pilihan biaya tambahan">
+              {(
+                [
+                  { id: "none", label: "Tidak Ada" },
+                  { id: "fixed", label: "Rp" },
+                  { id: "percentage", label: "%" },
+                ] as const
+              ).map((opt) => {
+                const selected = feeType === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => {
+                      onFeeTypeChange(opt.id);
+                      if (opt.id === "none") onFeeValueChange("");
+                      setFormError(null);
+                    }}
+                    className={`min-h-[44px] px-2 py-1 rounded-xl border text-xs font-semibold transition-colors ${
+                      selected
+                        ? "border-[#0E4D8A] bg-[#E8EDF3] text-[#0E4D8A] dark:border-[#7AB8F5] dark:bg-[#232B35] dark:text-[#BAE0F5]"
+                        : "border-[#808E9F] dark:border-[#64748B] bg-white dark:bg-[#1A2028] text-[#141B22] dark:text-[#F1F5F9]"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {feeType !== "none" && (
+              <div>
+                <label htmlFor="qris-fee-input" className="sr-only">
+                  {feeType === "fixed"
+                    ? "Nominal biaya tambahan dalam Rupiah"
+                    : "Persentase biaya tambahan"}
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-[#475569] dark:text-[#CBD5E1]">
+                    {feeType === "fixed" ? "Rp" : "%"}
+                  </span>
+                  <input
+                    id="qris-fee-input"
+                    type="number"
+                    inputMode={feeType === "percentage" ? "decimal" : "numeric"}
+                    value={feeValue}
+                    onChange={(e) => {
+                      onFeeValueChange(e.target.value);
+                      setFormError(null);
+                    }}
+                    placeholder={feeType === "fixed" ? "Misal: 1000" : "Misal: 0.7"}
+                    min="0"
+                    max={feeType === "percentage" ? "100" : undefined}
+                    step={feeType === "percentage" ? "0.1" : "1"}
+                    className="w-full min-h-[44px] pl-9 pr-3 py-1.5 rounded-xl border border-[#808E9F] dark:border-[#64748B] bg-white dark:bg-[#1A2028] text-sm font-bold tabular-nums text-[#141B22] dark:text-[#F1F5F9]"
+                  />
+                </div>
+              </div>
+            )}
+
             {parsedAmount > 0 && summary.feeAmount > 0 && (
-              <div className="flex justify-between text-xs sm:text-sm text-[#4B5563] dark:text-neutral-300">
-                <span>Harga</span>
-                <span className="font-semibold">{formatRupiah(summary.baseAmount)}</span>
-              </div>
-            )}
-            {summary.feeAmount > 0 && (
-              <div className="flex justify-between text-xs sm:text-sm text-[#4B5563] dark:text-neutral-300">
-                <span>Biaya ({feeType === "percentage" ? `${parsedFee}%` : "Tetap"})</span>
-                <span className="font-semibold">+{formatRupiah(summary.feeAmount)}</span>
-              </div>
-            )}
-            {parsedAmount > 0 && (
-              <div
-                className={`flex justify-between font-extrabold text-sm sm:text-base text-[#1C242B] dark:text-neutral-100 ${
-                  summary.feeAmount > 0 ? "pt-1.5 border-t" : ""
-                }`}
-              >
-                <span>Total Bayar</span>
-                <span>{formatRupiah(summary.totalAmount)}</span>
-              </div>
+              <p className="text-xs font-semibold text-[#141B22] dark:text-[#F1F5F9] tabular-nums">
+                Total: {formatRupiah(summary.totalAmount)}
+              </p>
             )}
           </div>
         )}
 
+        <div className="grid grid-cols-3 gap-1 pt-1" role="group" aria-label="Papan angka harga">
+          {KEYPAD_KEYS.map((item) => {
+            const isBackspace = item.key === "backspace";
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => handleKeypadPress(item.key)}
+                aria-label={isBackspace ? item.label : `Angka ${item.label}`}
+                className="min-h-[52px] lg:min-h-[46px] rounded-xl text-2xl font-medium tabular-nums text-[#141B22] dark:text-[#F1F5F9] hover:bg-[#F3F5F8] dark:hover:bg-[#232B35] active:bg-[#E8EDF3] dark:active:bg-[#2C3643] flex items-center justify-center transition-colors select-none"
+              >
+                {isBackspace ? (
+                  <svg className="w-7 h-7 text-[#475569] dark:text-[#CBD5E1]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M22 5H9a2 2 0 00-1.56.75l-4.8 6a1 1 0 000 1.25l4.8 6A2 2 0 009 20h13a2 2 0 002-2V7a2 2 0 00-2-2zm-3.3 10.3a1 1 0 01-1.4 1.4L15 14.42l-2.3 2.28a1 1 0 01-1.4-1.4l2.28-2.3-2.28-2.3a1 1 0 011.4-1.4L15 11.58l2.3-2.28a1 1 0 011.4 1.4L16.42 13l2.28 2.3z" />
+                  </svg>
+                ) : (
+                  item.label
+                )}
+              </button>
+            );
+          })}
+        </div>
+
         {formError && (
           <div
             role="alert"
-            className="rounded-xl border border-red-300 dark:border-red-900 bg-red-50 dark:bg-red-950/40 p-3 text-sm text-red-900 dark:text-red-200"
+            className="rounded-xl border border-[#B92B2B] dark:border-[#F87171] bg-[#FEE2E2] dark:bg-[#450A0A] p-3 text-sm text-[#991B1B] dark:text-[#FCA5A5]"
           >
             {formError}
           </div>
@@ -280,9 +389,9 @@ export function ConvertForm({
 
         <button
           type="submit"
-          className="w-full min-h-[48px] sm:min-h-[52px] px-4 py-2.5 rounded-xl bg-[#1E4D6B] hover:bg-[#163B52] border border-[#1E4D6B] dark:bg-[#286287] dark:border-[#3A7CA5] dark:hover:bg-[#3175A0] active:scale-[0.99] text-white text-sm sm:text-base font-bold transition-colors"
+          className="w-full min-h-[50px] px-4 py-2.5 rounded-xl bg-[#0E4D8A] hover:bg-[#0A3B6B] dark:bg-[#1D63A8] dark:hover:bg-[#2574C2] active:scale-[0.99] text-white text-sm sm:text-base font-bold tracking-wide transition-colors"
         >
-          Tampilkan QRIS
+          BUAT QRIS
         </button>
       </form>
     </section>

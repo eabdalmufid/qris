@@ -40,18 +40,27 @@ function createAmountAndFeeTags(options: ConvertOptions): TLV[] {
   return tags;
 }
 
-export function validateMerchantName(name: string): string | null {
+export const MERCHANT_NAME_MAX_LENGTH = 22;
+export const EMVCO_MERCHANT_NAME_MAX_LENGTH = 25;
+
+export function validateMerchantName(
+  name: string,
+  maxLength = MERCHANT_NAME_MAX_LENGTH
+): string | null {
   const trimmed = name.trim();
-  if (!trimmed) return "Nama merchant tidak boleh kosong.";
-  if (trimmed.length > 99) return "Nama merchant maksimal 99 karakter.";
+  if (!trimmed) return "Nama toko tidak boleh kosong.";
+  if (trimmed.length > maxLength) {
+    return `Nama toko maksimal ${maxLength} karakter.`;
+  }
   if (/[^\x20-\x7E]/.test(trimmed)) {
-    return "Nama merchant harus menggunakan karakter ASCII standar (huruf, angka, spasi, tanda baca dasar).";
+    return "Gunakan huruf, angka, spasi, dan tanda baca standar saja.";
   }
   return null;
 }
 
 export function convertQRIS(qrisString: string, options: ConvertOptions): string {
   const elements = parseTLV(qrisString.trim());
+  const originalMerchant = elements.find((el) => el.tag === "59")?.value.trim();
   const result: TLV[] = [];
   let amountInserted = false;
   const roundedAmount = Math.max(0, Math.round(options.amount));
@@ -59,7 +68,11 @@ export function convertQRIS(qrisString: string, options: ConvertOptions): string
 
   const customMerchant = options.merchantName?.trim();
   if (customMerchant !== undefined && options.merchantName !== undefined) {
-    const merchantErr = validateMerchantName(customMerchant);
+    const allowedLength =
+      originalMerchant && customMerchant === originalMerchant
+        ? Math.max(EMVCO_MERCHANT_NAME_MAX_LENGTH, originalMerchant.length)
+        : MERCHANT_NAME_MAX_LENGTH;
+    const merchantErr = validateMerchantName(customMerchant, allowedLength);
     if (merchantErr) {
       throw new Error(merchantErr);
     }

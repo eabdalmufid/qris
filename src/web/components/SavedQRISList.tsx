@@ -1,57 +1,40 @@
 import { useState } from "react";
-import { formatRupiah, validateMerchantName } from "@core/index";
+import {
+  EMVCO_MERCHANT_NAME_MAX_LENGTH,
+  MERCHANT_NAME_MAX_LENGTH,
+  validateMerchantName,
+} from "@core/index";
 import type { SavedQRIS } from "@core/types";
 
 interface Props {
   items: SavedQRIS[];
   activeId: string | null;
-  activeMerchantName: string;
   storageError: string | null;
-  isAddingNew: boolean;
   onSelect: (item: SavedQRIS) => void;
   onStartAddNew: () => void;
   onUpdateProfile: (id: string, newLabel: string, newMerchantName: string) => void;
   onDelete: (id: string) => void;
-}
-
-function formatDefaultFeeSummary(item: SavedQRIS): string {
-  const num = Number(item.defaultFeeValue);
-  if (item.defaultFeeType === "fixed" && num > 0) {
-    return `Biaya tambahan +${formatRupiah(num)}`;
-  }
-  if (item.defaultFeeType === "percentage" && num > 0) {
-    return `Biaya tambahan +${num}%`;
-  }
-  return "Tanpa biaya tambahan";
+  onClose: () => void;
 }
 
 export function SavedQRISList({
   items,
   activeId,
-  activeMerchantName,
   storageError,
-  isAddingNew,
   onSelect,
   onStartAddNew,
   onUpdateProfile,
   onDelete,
+  onClose,
 }: Props) {
-  const [expandedList, setExpandedList] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editLabel, setEditLabel] = useState("");
   const [editMerchant, setEditMerchant] = useState("");
   const [editError, setEditError] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-  const activeItem = items.find((item) => item.id === activeId) ?? null;
-
-  if (items.length === 0 && !storageError) {
-    return null;
-  }
-
   const startEdit = (item: SavedQRIS) => {
     setConfirmDeleteId(null);
-    setExpandedList(true);
     setEditingId(item.id);
     setEditLabel(item.label);
     setEditMerchant(item.defaultMerchantName || item.merchantName);
@@ -61,7 +44,11 @@ export function SavedQRISList({
   const submitEdit = (item: SavedQRIS) => {
     const trimmedLabel = editLabel.trim() || item.label;
     const trimmedMerchant = editMerchant.trim();
-    const merchantErr = validateMerchantName(trimmedMerchant);
+    const isUnmodifiedBankName = trimmedMerchant === item.merchantName.trim();
+    const maxLen = isUnmodifiedBankName
+      ? Math.max(EMVCO_MERCHANT_NAME_MAX_LENGTH, item.merchantName.trim().length)
+      : MERCHANT_NAME_MAX_LENGTH;
+    const merchantErr = validateMerchantName(trimmedMerchant, maxLen);
     if (merchantErr) {
       setEditError(merchantErr);
       return;
@@ -74,112 +61,61 @@ export function SavedQRISList({
   return (
     <section
       aria-labelledby="saved-qris-heading"
-      className="rounded-2xl border bg-white dark:bg-[#1C2026] overflow-hidden"
+      className="w-full rounded-t-2xl sm:rounded-2xl bg-white dark:bg-[#1A2028] shadow-xl overflow-hidden flex flex-col max-h-[85dvh] safe-pb"
     >
-      <div className="px-3 py-2.5 sm:px-4 sm:py-3 flex items-center justify-between gap-2 bg-[#F0EEE9] dark:bg-[#232830]">
-        <div className="min-w-0">
-          {activeItem && !expandedList && !isAddingNew ? (
-            <>
-              <h2 id="saved-qris-heading" className="sr-only">
-                QRIS yang Dipakai Sekarang
-              </h2>
-              <p className="text-sm sm:text-base font-bold text-[#1C242B] dark:text-neutral-100 truncate">
-                {activeItem.label}
-              </p>
-              <p className="text-xs sm:text-sm text-[#4B5563] dark:text-neutral-400 truncate">
-                Kartu: {activeMerchantName || activeItem.merchantName}
-              </p>
-            </>
-          ) : (
-            <>
-              <h2
-                id="saved-qris-heading"
-                className="text-sm font-bold text-[#1C242B] dark:text-neutral-100"
-              >
-                QRIS Tersimpan ({items.length})
-              </h2>
-              <p className="text-xs sm:text-sm text-[#4B5563] dark:text-neutral-400 truncate">
-                Pilih atau ubah nama kartu.
-              </p>
-            </>
-          )}
-        </div>
-
-        <div className="flex items-center gap-1.5 shrink-0">
-          {items.length > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                setExpandedList((prev) => !prev);
-                setEditingId(null);
-              }}
-              aria-expanded={expandedList}
-              className="min-h-[44px] px-2.5 sm:px-3.5 py-2 rounded-xl border bg-white dark:bg-[#1C2026] hover:bg-[#F7F5F0] dark:hover:bg-[#2C333D] text-xs sm:text-sm font-semibold text-[#1C242B] dark:text-neutral-100 transition-colors"
-            >
-              {expandedList ? "Tutup" : "Ganti"}
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => {
-              setExpandedList(false);
-              setEditingId(null);
-              onStartAddNew();
-            }}
-            className="min-h-[44px] px-2.5 sm:px-3.5 py-2 rounded-xl bg-[#1E4D6B] hover:bg-[#163B52] border border-[#1E4D6B] dark:bg-[#286287] dark:border-[#3A7CA5] dark:hover:bg-[#3175A0] text-white text-xs sm:text-sm font-semibold transition-colors"
-          >
-            + Baru
-          </button>
-        </div>
+      <div className="pt-2.5 flex justify-center sm:hidden shrink-0" aria-hidden="true">
+        <span className="w-10 h-1 rounded-full bg-[#CBD5E1] dark:bg-[#64748B]" />
       </div>
 
-      {storageError && (
-        <div
-          role="alert"
-          className="mx-4 my-3 rounded-xl border border-red-300 dark:border-red-900 bg-red-50 dark:bg-red-950/40 p-3 text-sm text-red-900 dark:text-red-200"
+      <div className="relative px-4 pt-3 pb-2 flex items-center justify-center shrink-0">
+        <h2
+          id="saved-qris-heading"
+          className="text-base font-bold text-[#141B22] dark:text-[#F1F5F9]"
         >
-          {storageError}
-        </div>
-      )}
+          Daftar QRIS
+        </h2>
 
-      {!expandedList && (items.length > 1 || isAddingNew) && (
-        <div className="px-4 py-3 border-t flex gap-2 overflow-x-auto bg-white dark:bg-[#1C2026]">
-          {items.map((item) => {
-            const selected = item.id === activeId && !isAddingNew;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onSelect(item)}
-                aria-pressed={selected}
-                className={`shrink-0 min-h-[44px] px-4 py-2 rounded-xl border text-sm font-semibold transition-colors ${
-                  selected
-                    ? "border-[#1E4D6B] bg-[#EAF2F7] text-[#1E4D6B] dark:border-[#7EB6D9] dark:bg-[#243444] dark:text-[#BAE0F5]"
-                    : "border-[#DCE0E5] bg-white dark:bg-[#181B20] dark:border-[#2B3138] text-[#1C242B] dark:text-neutral-200 hover:bg-[#F0EEE9] dark:hover:bg-[#232830]"
-                }`}
-              >
-                {item.label}
-              </button>
-            );
-          })}
-        </div>
-      )}
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Tutup daftar QRIS"
+          className="absolute right-2 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[#475569] dark:text-[#CBD5E1] hover:bg-[#E8EDF3] dark:hover:bg-[#232B35] transition-colors"
+        >
+          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
 
-      {expandedList && (
-        <div className="p-4 border-t bg-white dark:bg-[#1C2026]">
-          <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="px-4 pb-4 pt-2 overflow-y-auto space-y-3">
+        {storageError && (
+          <div
+            role="alert"
+            className="rounded-xl border border-[#B92B2B] dark:border-[#F87171] bg-[#FEE2E2] dark:bg-[#450A0A] p-3 text-sm text-[#991B1B] dark:text-[#FCA5A5]"
+          >
+            {storageError}
+          </div>
+        )}
+
+        {items.length === 0 ? (
+          <p className="py-4 text-center text-sm text-[#475569] dark:text-[#CBD5E1]">
+            Belum ada QRIS tersimpan.
+          </p>
+        ) : (
+          <ul className="space-y-2.5">
             {items.map((item) => {
-              const isActive = item.id === activeId && !isAddingNew;
+              const isActive = item.id === activeId;
               const isEditing = editingId === item.id;
               const isConfirmingDelete = confirmDeleteId === item.id;
+              const cardName = item.defaultMerchantName || item.merchantName;
 
               return (
                 <li
                   key={item.id}
                   className={`rounded-xl border transition-colors ${
                     isActive
-                      ? "border-[#1E4D6B] bg-[#EAF2F7] dark:border-[#7EB6D9] dark:bg-[#22303D]"
-                      : "border-[#DCE0E5] dark:border-[#2B3138] bg-[#FAF9F6] dark:bg-[#181B20]"
+                      ? "border-[#0E4D8A] bg-[#E8EDF3] dark:border-[#7AB8F5] dark:bg-[#232B35]"
+                      : "border-[#CBD5E1] dark:border-[#64748B] bg-[#F8FAFC] dark:bg-[#12161B]"
                   }`}
                 >
                   {isEditing ? (
@@ -193,9 +129,9 @@ export function SavedQRISList({
                       <div>
                         <label
                           htmlFor={`rename-label-${item.id}`}
-                          className="block text-sm font-semibold text-[#1C242B] dark:text-neutral-200 mb-1"
+                          className="block text-xs font-semibold text-[#475569] dark:text-[#CBD5E1] mb-1"
                         >
-                          Nama Catatan di HP
+                          Nama di Daftar
                         </label>
                         <input
                           id={`rename-label-${item.id}`}
@@ -203,11 +139,15 @@ export function SavedQRISList({
                           value={editLabel}
                           onChange={(e) => setEditLabel(e.target.value)}
                           onKeyDown={(e) => {
-                            if (e.key === "Escape") setEditingId(null);
+                            if (e.key === "Escape") {
+                              e.preventDefault();
+                              setEditingId(null);
+                            }
                           }}
+                          placeholder="Label di daftar ini"
                           maxLength={60}
                           autoFocus
-                          className="w-full min-h-[44px] px-3 py-2 rounded-lg border bg-white dark:bg-[#14171A] text-sm text-[#1C242B] dark:text-neutral-100"
+                          className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-[#808E9F] dark:border-[#64748B] bg-white dark:bg-[#1A2028] text-sm text-[#141B22] dark:text-[#F1F5F9]"
                         />
                       </div>
 
@@ -215,9 +155,9 @@ export function SavedQRISList({
                         <div className="flex items-center justify-between gap-2 mb-1">
                           <label
                             htmlFor={`rename-merchant-${item.id}`}
-                            className="text-sm font-semibold text-[#1C242B] dark:text-neutral-200"
+                            className="text-xs font-semibold text-[#141B22] dark:text-[#F1F5F9]"
                           >
-                            Nama Toko di Kartu QRIS
+                            Nama di Kartu QRIS
                           </label>
                           {editMerchant.trim() !== item.merchantName && (
                             <button
@@ -226,9 +166,9 @@ export function SavedQRISList({
                                 setEditMerchant(item.merchantName);
                                 setEditError(null);
                               }}
-                              className="min-h-[44px] px-2 text-sm font-semibold text-[#1E4D6B] dark:text-[#93C5E3]"
+                              className="min-h-[44px] -my-2.5 px-2 text-xs font-semibold text-[#0E4D8A] dark:text-[#7AB8F5]"
                             >
-                              Asli
+                              Pakai Asli
                             </button>
                           )}
                         </div>
@@ -240,63 +180,63 @@ export function SavedQRISList({
                             setEditMerchant(e.target.value);
                             setEditError(null);
                           }}
-                          maxLength={99}
-                          className="w-full min-h-[44px] px-3 py-2 rounded-lg border bg-white dark:bg-[#14171A] text-sm text-[#1C242B] dark:text-neutral-100"
+                          placeholder="Tampil di kartu QRIS"
+                          maxLength={MERCHANT_NAME_MAX_LENGTH}
+                          className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-[#808E9F] dark:border-[#64748B] bg-white dark:bg-[#1A2028] text-sm font-semibold text-[#141B22] dark:text-[#F1F5F9]"
                         />
                       </div>
 
                       {editError && (
-                        <p role="alert" className="text-sm text-red-800 dark:text-red-300">
+                        <p role="alert" className="text-sm text-[#991B1B] dark:text-[#FCA5A5]">
                           {editError}
                         </p>
                       )}
 
-                      <div className="flex gap-2.5">
+                      <div className="flex gap-2">
                         <button
                           type="submit"
-                          className="flex-1 min-h-[44px] rounded-xl bg-[#1E4D6B] hover:bg-[#163B52] dark:bg-[#286287] dark:hover:bg-[#3175A0] text-white text-sm font-semibold"
+                          className="flex-1 min-h-[44px] rounded-xl bg-[#0E4D8A] hover:bg-[#0A3B6B] dark:bg-[#1D63A8] dark:hover:bg-[#2574C2] text-white text-sm font-semibold"
                         >
                           Simpan
                         </button>
                         <button
                           type="button"
                           onClick={() => setEditingId(null)}
-                          className="flex-1 min-h-[44px] rounded-xl border bg-white dark:bg-[#1C2026] text-sm font-semibold text-[#1C242B] dark:text-neutral-200 hover:bg-[#F0EEE9] dark:hover:bg-[#232830]"
+                          className="flex-1 min-h-[44px] rounded-xl border border-[#808E9F] dark:border-[#64748B] bg-white dark:bg-[#1A2028] text-sm font-semibold text-[#141B22] dark:text-[#F1F5F9]"
                         >
                           Batal
                         </button>
                       </div>
                     </form>
                   ) : (
-                    <div className="p-3.5 flex flex-col justify-between gap-3 h-full">
+                    <div className="p-3.5 flex items-center justify-between gap-2">
                       <button
                         type="button"
                         onClick={() => {
                           onSelect(item);
-                          setExpandedList(false);
+                          onClose();
                         }}
                         aria-pressed={isActive}
-                        className="w-full text-left min-h-[44px] rounded-lg p-1 -m-1 hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
+                        className="flex-1 min-w-0 text-left min-h-[44px] rounded-lg px-1 py-0.5 hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
                       >
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="text-base font-bold text-[#1C242B] dark:text-neutral-100 break-words">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm sm:text-base font-bold text-[#141B22] dark:text-[#F1F5F9] truncate">
                             {item.label}
                           </span>
                           {isActive && (
-                            <span className="shrink-0 text-xs font-semibold px-2 py-0.5 rounded-md bg-[#1E4D6B] dark:bg-[#286287] text-white">
-                              Dipakai
+                            <span className="shrink-0 text-xs font-bold px-2 py-0.5 rounded-md bg-[#0E4D8A] dark:bg-[#1D63A8] text-white">
+                              Aktif
                             </span>
                           )}
                         </div>
-                        <p className="text-sm text-[#4B5563] dark:text-neutral-400 mt-0.5 truncate">
-                          Kartu: {item.defaultMerchantName || item.merchantName}
-                        </p>
-                        <p className="text-sm text-[#4B5563] dark:text-neutral-400 mt-0.5">
-                          {formatDefaultFeeSummary(item)}
-                        </p>
+                        {cardName !== item.label && (
+                          <p className="text-xs text-[#475569] dark:text-[#CBD5E1] truncate mt-0.5">
+                            {cardName}
+                          </p>
+                        )}
                       </button>
 
-                      <div className="flex items-center gap-2.5 pt-2 border-t">
+                      <div className="flex items-center gap-1.5 shrink-0">
                         {isConfirmingDelete ? (
                           <>
                             <button
@@ -305,14 +245,14 @@ export function SavedQRISList({
                                 onDelete(item.id);
                                 setConfirmDeleteId(null);
                               }}
-                              className="flex-1 min-h-[44px] px-3 rounded-xl bg-[#B92B2B] hover:bg-[#941F1F] text-white text-sm font-semibold"
+                              className="min-h-[44px] px-3 rounded-xl bg-[#B92B2B] hover:bg-[#991B1B] text-white text-xs font-semibold"
                             >
-                              Yakin Hapus
+                              Hapus?
                             </button>
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteId(null)}
-                              className="flex-1 min-h-[44px] px-3 rounded-xl border bg-white dark:bg-[#1C2026] text-sm font-semibold text-[#1C242B] dark:text-neutral-200 hover:bg-[#F0EEE9] dark:hover:bg-[#232830]"
+                              className="min-h-[44px] px-2.5 rounded-xl border border-[#808E9F] dark:border-[#64748B] bg-white dark:bg-[#1A2028] text-xs font-semibold text-[#141B22] dark:text-[#F1F5F9]"
                             >
                               Batal
                             </button>
@@ -322,9 +262,9 @@ export function SavedQRISList({
                             <button
                               type="button"
                               onClick={() => startEdit(item)}
-                              className="flex-1 min-h-[44px] px-3 rounded-xl border bg-white dark:bg-[#1C2026] text-sm font-semibold text-[#1C242B] dark:text-neutral-200 hover:bg-[#F0EEE9] dark:hover:bg-[#232830] transition-colors"
+                              className="min-h-[44px] px-2.5 rounded-xl text-xs font-semibold text-[#0E4D8A] dark:text-[#7AB8F5] hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
                             >
-                              Ubah Nama
+                              Ubah
                             </button>
                             <button
                               type="button"
@@ -332,7 +272,7 @@ export function SavedQRISList({
                                 setEditingId(null);
                                 setConfirmDeleteId(item.id);
                               }}
-                              className="flex-1 min-h-[44px] px-3 rounded-xl border border-red-300 dark:border-red-900/60 bg-white dark:bg-[#1C2026] text-sm font-semibold text-[#941F1F] dark:text-red-300 hover:bg-[#FDF2F2] dark:hover:bg-red-950/40 transition-colors"
+                              className="min-h-[44px] px-2.5 rounded-xl text-xs font-semibold text-[#991B1B] dark:text-[#FCA5A5] hover:bg-[#FEE2E2] dark:hover:bg-[#450A0A] transition-colors"
                             >
                               Hapus
                             </button>
@@ -345,8 +285,19 @@ export function SavedQRISList({
               );
             })}
           </ul>
-        </div>
-      )}
+        )}
+
+        <button
+          type="button"
+          onClick={() => {
+            setEditingId(null);
+            onStartAddNew();
+          }}
+          className="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-[#0E4D8A] hover:bg-[#0A3B6B] dark:bg-[#1D63A8] dark:hover:bg-[#2574C2] text-white text-sm font-bold tracking-wide transition-colors"
+        >
+          + TAMBAH QRIS
+        </button>
+      </div>
     </section>
   );
 }
