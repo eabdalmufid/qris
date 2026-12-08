@@ -237,7 +237,7 @@ export function QRISPosterCard({
         </div>
       </div>
 
-      <div className="w-full bg-white dark:bg-[#1A2028] border-t border-[#E2E8F0] dark:border-[#262F3B] px-4 pt-3 pb-4 safe-pb sm:bg-transparent sm:dark:bg-transparent sm:border-t-0 sm:px-0 sm:pt-0 sm:pb-0 sm:mt-5">
+      <div className="w-full bg-white dark:bg-[#1A2028] border-t border-[#EDF1F5] dark:border-[#242C37] px-4 pt-3 pb-4 safe-pb sm:bg-transparent sm:dark:bg-transparent sm:border-t-0 sm:px-0 sm:pt-0 sm:pb-0 sm:mt-5">
         <div className="w-full max-w-[440px] sm:max-w-[420px] lg:max-w-[400px] mx-auto">
           {hasCustomPriceOrFee && (
             <div className="w-full mb-3 pb-3 border-b border-[#CBD5E1] dark:border-[#334155] flex flex-col items-center">

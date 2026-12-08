@@ -564,7 +564,7 @@ export default function App() {
   }, [amount, feeType, feeValue]);
 
   return (
-    <div className="min-h-dvh flex flex-col">
+    <div className="min-h-full flex flex-col">
       <Header
         dark={dark}
         onToggleTheme={toggleTheme}
@@ -577,7 +577,8 @@ export default function App() {
         onOpenStoreManager={() => setStoreModalOpen(true)}
       />
 
-      <main className="flex-1 w-full max-w-4xl mx-auto flex flex-col sm:px-6 sm:py-6 sm:justify-center">
+      <main className="flex-1 w-full bg-[#FCFDFE] dark:bg-[#181E26] flex flex-col">
+        <div className="w-full max-w-4xl mx-auto flex-1 flex flex-col sm:px-6 sm:py-6 sm:justify-center">
         {showSetupView ? (
           <div className="my-auto w-full px-4 py-6 sm:px-0 sm:py-0">
             <Suspense
@@ -639,6 +640,7 @@ export default function App() {
             </div>
           </div>
         )}
+        </div>
       </main>
 
       {!isDesktop && priceModalOpen && parsed && (
@@ -651,7 +653,7 @@ export default function App() {
         >
           <div
             ref={priceDialogRef}
-            className="w-full max-w-md sm:max-w-[390px] max-h-[90dvh] overflow-y-auto"
+            className="w-full max-w-md sm:max-w-[390px] max-h-[90%] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <Suspense fallback={null}>

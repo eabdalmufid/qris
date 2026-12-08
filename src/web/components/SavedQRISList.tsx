@@ -61,7 +61,7 @@ export function SavedQRISList({
   return (
     <section
       aria-labelledby="saved-qris-heading"
-      className="w-full rounded-t-2xl sm:rounded-2xl bg-white dark:bg-[#1A2028] shadow-xl overflow-hidden flex flex-col max-h-[85dvh] safe-pb"
+      className="w-full rounded-t-2xl sm:rounded-2xl bg-white dark:bg-[#1A2028] shadow-xl overflow-hidden flex flex-col max-h-[85%] safe-pb"
     >
       <div className="pt-2.5 flex justify-center sm:hidden shrink-0" aria-hidden="true">
         <span className="w-10 h-1 rounded-full bg-[#CBD5E1] dark:bg-[#64748B]" />

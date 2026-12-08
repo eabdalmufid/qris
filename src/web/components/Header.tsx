@@ -38,7 +38,7 @@ export function Header({
 
   return (
     <>
-      <header className="w-full bg-white dark:bg-[#1A2028] border-b border-[#E2E8F0] dark:border-[#262F3B]">
+      <header className="w-full bg-white dark:bg-[#1A2028] border-b border-[#EDF1F5] dark:border-[#242C37]">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-3">
           <div className="flex items-center min-w-0">
             <svg

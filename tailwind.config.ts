@@ -7,7 +7,7 @@ export default {
     extend: {
       colors: {
         calm: {
-          bg: "#F3F5F8",
+          bg: "#FCFDFE",
           surface: "#FFFFFF",
           subtle: "#E8EDF3",
           ink: "#141B22",

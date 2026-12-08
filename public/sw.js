@@ -1,4 +1,4 @@
-const CACHE_NAME = "qris-dinamis-v9";
+const CACHE_NAME = "qris-dinamis-v10";
 const APP_SHELL = [
   "./",
   "./index.html",
