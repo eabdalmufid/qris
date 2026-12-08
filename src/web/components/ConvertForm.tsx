@@ -25,6 +25,15 @@ interface Props {
   inputRef?: React.RefObject<HTMLInputElement | null>;
 }
 
+const DESKTOP_PRESETS = [
+  { value: 0, label: "Rp 0" },
+  { value: 10000, label: "10 rb" },
+  { value: 20000, label: "20 rb" },
+  { value: 50000, label: "50 rb" },
+  { value: 100000, label: "100 rb" },
+  { value: 200000, label: "200 rb" },
+] as const;
+
 const KEYPAD_KEYS = [
   { key: "1", label: "1" },
   { key: "2", label: "2" },
@@ -246,7 +255,7 @@ export function ConvertForm({
             </button>
           </div>
 
-          <div className="amount-field flex items-baseline border-b-2 border-[#CBD5E1] dark:border-[#64748B] py-1.5 transition-colors">
+          <div className="amount-field flex items-center border-b-2 border-[#CBD5E1] dark:border-[#64748B] py-1.5 transition-colors">
             <span className="text-2xl sm:text-3xl font-semibold text-[#141B22] dark:text-[#F1F5F9] mr-1 select-none">
               Rp
             </span>
@@ -258,8 +267,26 @@ export function ConvertForm({
               value={parsedAmount.toLocaleString("id-ID")}
               onChange={(e) => handleRawAmountChange(e.target.value)}
               placeholder="0"
-              className="w-full bg-transparent text-3xl sm:text-4xl font-bold tabular-nums text-[#141B22] dark:text-[#F1F5F9]"
+              className="w-full min-w-0 bg-transparent text-3xl sm:text-4xl font-bold tabular-nums text-[#141B22] dark:text-[#F1F5F9]"
             />
+            {!isModal && parsedAmount > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  onAmountChange("0");
+                  setLimitNotice(false);
+                  setFormError(null);
+                }}
+                aria-label="Hapus nominal"
+                className="shrink-0 min-w-[44px] min-h-[44px] -my-2 -mr-2 inline-flex items-center justify-center rounded-full"
+              >
+                <span className="w-6 h-6 rounded-full bg-[#64748B] hover:bg-[#475569] dark:bg-[#94A3B8] dark:hover:bg-[#CBD5E1] text-white dark:text-[#12161B] inline-flex items-center justify-center transition-colors">
+                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </span>
+              </button>
+            )}
           </div>
 
           {limitNotice && (
@@ -355,28 +382,55 @@ export function ConvertForm({
           </div>
         )}
 
-        <div className="grid grid-cols-3 gap-1 pt-1" role="group" aria-label="Papan angka harga">
-          {KEYPAD_KEYS.map((item) => {
-            const isBackspace = item.key === "backspace";
-            return (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => handleKeypadPress(item.key)}
-                aria-label={isBackspace ? item.label : `Angka ${item.label}`}
-                className="min-h-[52px] lg:min-h-[46px] rounded-xl text-2xl font-medium tabular-nums text-[#141B22] dark:text-[#F1F5F9] hover:bg-[#F3F5F8] dark:hover:bg-[#232B35] active:bg-[#E8EDF3] dark:active:bg-[#2C3643] flex items-center justify-center transition-colors select-none"
-              >
-                {isBackspace ? (
-                  <svg className="w-7 h-7 text-[#475569] dark:text-[#CBD5E1]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <path d="M22 5H9a2 2 0 00-1.56.75l-4.8 6a1 1 0 000 1.25l4.8 6A2 2 0 009 20h13a2 2 0 002-2V7a2 2 0 00-2-2zm-3.3 10.3a1 1 0 01-1.4 1.4L15 14.42l-2.3 2.28a1 1 0 01-1.4-1.4l2.28-2.3-2.28-2.3a1 1 0 011.4-1.4L15 11.58l2.3-2.28a1 1 0 011.4 1.4L16.42 13l2.28 2.3z" />
-                  </svg>
-                ) : (
-                  item.label
-                )}
-              </button>
-            );
-          })}
-        </div>
+        {isModal ? (
+          <div className="grid grid-cols-3 gap-1 pt-1" role="group" aria-label="Papan angka harga">
+            {KEYPAD_KEYS.map((item) => {
+              const isBackspace = item.key === "backspace";
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => handleKeypadPress(item.key)}
+                  aria-label={isBackspace ? item.label : `Angka ${item.label}`}
+                  className="min-h-[52px] rounded-xl text-2xl font-medium tabular-nums text-[#141B22] dark:text-[#F1F5F9] hover:bg-[#F3F5F8] dark:hover:bg-[#232B35] active:bg-[#E8EDF3] dark:active:bg-[#2C3643] flex items-center justify-center transition-colors select-none"
+                >
+                  {isBackspace ? (
+                    <svg className="w-7 h-7 text-[#475569] dark:text-[#CBD5E1]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <path d="M22 5H9a2 2 0 00-1.56.75l-4.8 6a1 1 0 000 1.25l4.8 6A2 2 0 009 20h13a2 2 0 002-2V7a2 2 0 00-2-2zm-3.3 10.3a1 1 0 01-1.4 1.4L15 14.42l-2.3 2.28a1 1 0 01-1.4-1.4l2.28-2.3-2.28-2.3a1 1 0 011.4-1.4L15 11.58l2.3-2.28a1 1 0 011.4 1.4L16.42 13l2.28 2.3z" />
+                    </svg>
+                  ) : (
+                    item.label
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="grid grid-cols-3 gap-2 pt-1" role="group" aria-label="Pilihan nominal cepat">
+            {DESKTOP_PRESETS.map((preset) => {
+              const active = parsedAmount === preset.value;
+              return (
+                <button
+                  key={preset.value}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    onAmountChange(String(preset.value));
+                    setLimitNotice(false);
+                    setFormError(null);
+                  }}
+                  className={`min-h-[44px] px-2.5 py-1.5 rounded-xl border text-sm font-semibold tabular-nums transition-colors ${
+                    active
+                      ? "border-[#0E4D8A] bg-[#E8EDF3] text-[#0E4D8A] dark:border-[#7AB8F5] dark:bg-[#232B35] dark:text-[#BAE0F5]"
+                      : "border-[#CBD5E1] dark:border-[#64748B] bg-white dark:bg-[#1A2028] text-[#141B22] dark:text-[#F1F5F9] hover:bg-[#F3F5F8] dark:hover:bg-[#232B35]"
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {formError && (
           <div

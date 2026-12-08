@@ -1,10 +1,8 @@
 import QRCode from "qrcode";
 import type { QRISData } from "./types";
-import { calculateFeeSummary } from "./converter";
+import { calculateFeeSummary, formatRupiah } from "./converter";
 
-export function formatRupiah(amount: number): string {
-  return `Rp ${Math.round(amount).toLocaleString("id-ID")}`;
-}
+export { formatRupiah };
 
 function drawRoundedRect(
   ctx: CanvasRenderingContext2D,

@@ -1,5 +1,4 @@
 import { useRef, useState, useCallback, useEffect } from "react";
-import jsQR from "jsqr";
 import {
   EMVCO_MERCHANT_NAME_MAX_LENGTH,
   MERCHANT_NAME_MAX_LENGTH,
@@ -73,7 +72,7 @@ export function QRISInput({
           setDecodingImage(false);
           setMediaError("File bukan gambar.");
         };
-        img.onload = () => {
+        img.onload = async () => {
           try {
             const canvas = document.createElement("canvas");
             canvas.width = img.width;
@@ -86,6 +85,7 @@ export function QRISInput({
             }
             ctx.drawImage(img, 0, 0);
             const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const { default: jsQR } = await import("jsqr");
             const code = jsQR(imageData.data, canvas.width, canvas.height);
             setDecodingImage(false);
             if (code) {
@@ -173,9 +173,12 @@ export function QRISInput({
 
     setCameraLoading(true);
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment" },
-      });
+      const [{ default: jsQR }, stream] = await Promise.all([
+        import("jsqr"),
+        navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "environment" },
+        }),
+      ]);
       streamRef.current = stream;
       setScanning(true);
       setCameraLoading(false);

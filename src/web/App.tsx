@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useMemo, useRef } from "react";
+import { Suspense, lazy, useState, useCallback, useEffect, useMemo, useRef } from "react";
 import {
   parseQRIS,
   convertQRIS,
@@ -14,10 +14,17 @@ import { useTheme } from "./hooks/useTheme";
 import { useIsDesktop } from "./hooks/useIsDesktop";
 import { useModalDialog } from "./hooks/useModalDialog";
 import { Header, type BeforeInstallPromptEvent } from "./components/Header";
-import { SavedQRISList } from "./components/SavedQRISList";
-import { QRISInput } from "./components/QRISInput";
-import { ConvertForm } from "./components/ConvertForm";
 import { QRISPosterCard } from "./components/QRISPosterCard";
+
+const SavedQRISList = lazy(() =>
+  import("./components/SavedQRISList").then((m) => ({ default: m.SavedQRISList }))
+);
+const QRISInput = lazy(() =>
+  import("./components/QRISInput").then((m) => ({ default: m.QRISInput }))
+);
+const ConvertForm = lazy(() =>
+  import("./components/ConvertForm").then((m) => ({ default: m.ConvertForm }))
+);
 
 function buildConvertedQRIS(
   rawQris: string,
@@ -38,26 +45,102 @@ function buildConvertedQRIS(
   return convertQRIS(rawQris.trim(), options);
 }
 
+interface InitialState {
+  savedItems: SavedQRIS[];
+  storageError: string | null;
+  activeId: string | null;
+  qrisString: string;
+  parsed: QRISData | null;
+  activeMerchantName: string;
+  feeType: FeeType;
+  feeValue: string;
+  result: string;
+}
+
+function loadInitialAppState(): InitialState {
+  const loaded = loadSavedQRIS();
+  const savedActiveId = loadActiveQRISId();
+  const initial =
+    loaded.items.find((item) => item.id === savedActiveId) ?? loaded.items[0] ?? null;
+
+  if (!initial) {
+    return {
+      savedItems: loaded.items,
+      storageError: loaded.error ?? null,
+      activeId: null,
+      qrisString: "",
+      parsed: null,
+      activeMerchantName: "",
+      feeType: "none",
+      feeValue: "",
+      result: "",
+    };
+  }
+
+  const trimmed = initial.qrisString.trim();
+  try {
+    const data = parseQRIS(trimmed);
+    const merchant = initial.defaultMerchantName || initial.merchantName || data.merchantName;
+    let converted = trimmed;
+    try {
+      converted = buildConvertedQRIS(
+        trimmed,
+        "0",
+        initial.defaultFeeType,
+        initial.defaultFeeValue,
+        merchant
+      );
+    } catch {
+      converted = trimmed;
+    }
+
+    return {
+      savedItems: loaded.items,
+      storageError: loaded.error ?? null,
+      activeId: initial.id,
+      qrisString: trimmed,
+      parsed: data,
+      activeMerchantName: merchant,
+      feeType: initial.defaultFeeType,
+      feeValue: initial.defaultFeeValue,
+      result: converted,
+    };
+  } catch {
+    return {
+      savedItems: loaded.items,
+      storageError: loaded.error ?? null,
+      activeId: initial.id,
+      qrisString: trimmed,
+      parsed: null,
+      activeMerchantName: "",
+      feeType: "none",
+      feeValue: "",
+      result: "",
+    };
+  }
+}
+
 export default function App() {
+  const initialState = useMemo(() => loadInitialAppState(), []);
   const { dark, toggle: toggleTheme } = useTheme();
   const isDesktop = useIsDesktop();
   const desktopPriceInputRef = useRef<HTMLInputElement>(null);
 
-  const [savedItems, setSavedItems] = useState<SavedQRIS[]>([]);
-  const [activeId, setActiveId] = useState<string | null>(null);
-  const [storageError, setStorageError] = useState<string | null>(null);
+  const [savedItems, setSavedItems] = useState<SavedQRIS[]>(initialState.savedItems);
+  const [activeId, setActiveId] = useState<string | null>(initialState.activeId);
+  const [storageError, setStorageError] = useState<string | null>(initialState.storageError);
   const [isAddingNew, setIsAddingNew] = useState(false);
   const [usingWithoutSaving, setUsingWithoutSaving] = useState(false);
 
-  const [qrisString, setQrisString] = useState("");
-  const [parsed, setParsed] = useState<QRISData | null>(null);
-  const [activeMerchantName, setActiveMerchantName] = useState("");
+  const [qrisString, setQrisString] = useState(initialState.qrisString);
+  const [parsed, setParsed] = useState<QRISData | null>(initialState.parsed);
+  const [activeMerchantName, setActiveMerchantName] = useState(initialState.activeMerchantName);
   const [errors, setErrors] = useState<string[]>([]);
-  const [result, setResult] = useState("");
+  const [result, setResult] = useState(initialState.result);
 
   const [amount, setAmount] = useState("0");
-  const [feeType, setFeeType] = useState<FeeType>("none");
-  const [feeValue, setFeeValue] = useState("");
+  const [feeType, setFeeType] = useState<FeeType>(initialState.feeType);
+  const [feeValue, setFeeValue] = useState(initialState.feeValue);
 
   const [priceModalOpen, setPriceModalOpen] = useState(false);
   const [storeModalOpen, setStoreModalOpen] = useState(false);
@@ -118,26 +201,6 @@ export default function App() {
     },
     []
   );
-
-  useEffect(() => {
-    const loaded = loadSavedQRIS();
-    setSavedItems(loaded.items);
-    if (loaded.error) setStorageError(loaded.error);
-
-    const savedActiveId = loadActiveQRISId();
-    const initial =
-      loaded.items.find((item) => item.id === savedActiveId) ?? loaded.items[0] ?? null;
-
-    if (initial) {
-      setActiveId(initial.id);
-      activateQRIS(
-        initial.qrisString,
-        initial.defaultMerchantName || initial.merchantName,
-        initial.defaultFeeType,
-        initial.defaultFeeValue
-      );
-    }
-  }, [activateQRIS]);
 
   useEffect(() => {
     const checkStandalone = () =>
@@ -514,44 +577,56 @@ export default function App() {
         onOpenStoreManager={() => setStoreModalOpen(true)}
       />
 
-      <main className="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 pt-2 pb-10 safe-pb flex flex-col justify-center">
+      <main className="flex-1 w-full max-w-4xl mx-auto flex flex-col sm:px-6 sm:py-6 sm:justify-center">
         {showSetupView ? (
-          <QRISInput
-            value={qrisString}
-            parsed={parsed}
-            activeMerchantName={activeMerchantName}
-            errors={errors}
-            isSavedAlready={isSavedAlready}
-            canCancelAdd={isAddingNew && savedItems.length > 0}
-            onCancelAdd={handleCancelAddNew}
-            onChange={handleQRISInput}
-            onMerchantNameChange={setActiveMerchantName}
-            onReset={handleResetInput}
-            onSaveLocal={handleSaveLocal}
-            onUseWithoutSaving={() => setUsingWithoutSaving(true)}
-          />
+          <div className="my-auto w-full px-4 py-6 sm:px-0 sm:py-0">
+            <Suspense
+              fallback={
+                <div className="w-full max-w-[388px] mx-auto rounded-2xl border border-[#CBD5E1] dark:border-[#64748B] bg-white dark:bg-[#1A2028] p-6 text-center text-sm text-[#475569] dark:text-[#CBD5E1]">
+                  Memuat...
+                </div>
+              }
+            >
+              <QRISInput
+                value={qrisString}
+                parsed={parsed}
+                activeMerchantName={activeMerchantName}
+                errors={errors}
+                isSavedAlready={isSavedAlready}
+                canCancelAdd={isAddingNew && savedItems.length > 0}
+                onCancelAdd={handleCancelAddNew}
+                onChange={handleQRISInput}
+                onMerchantNameChange={setActiveMerchantName}
+                onReset={handleResetInput}
+                onSaveLocal={handleSaveLocal}
+                onUseWithoutSaving={() => setUsingWithoutSaving(true)}
+              />
+            </Suspense>
+          </div>
         ) : (
-          <div className="w-full grid grid-cols-1 lg:grid-cols-[minmax(0,400px)_minmax(0,380px)] justify-center items-start gap-8">
+          <div className="w-full flex-1 sm:flex-none flex flex-col lg:grid lg:grid-cols-[minmax(0,380px)_minmax(0,400px)] justify-center items-stretch lg:items-center gap-8 lg:gap-10">
             {isDesktop && parsed && (
               <div className="min-w-0">
-                <ConvertForm
-                  parsed={parsed}
-                  activeSaved={activeSaved}
-                  activeMerchantName={activeMerchantName}
-                  amount={amount}
-                  feeType={feeType}
-                  feeValue={feeValue}
-                  onAmountChange={setAmount}
-                  onFeeTypeChange={setFeeType}
-                  onFeeValueChange={setFeeValue}
-                  onConvert={handleConvert}
-                  onSaveFeeDefault={handleSaveFeeDefault}
-                  inputRef={desktopPriceInputRef}
-                />
+                <Suspense fallback={null}>
+                  <ConvertForm
+                    parsed={parsed}
+                    activeSaved={activeSaved}
+                    activeMerchantName={activeMerchantName}
+                    amount={amount}
+                    feeType={feeType}
+                    feeValue={feeValue}
+                    onAmountChange={setAmount}
+                    onFeeTypeChange={setFeeType}
+                    onFeeValueChange={setFeeValue}
+                    onConvert={handleConvert}
+                    onSaveFeeDefault={handleSaveFeeDefault}
+                    inputRef={desktopPriceInputRef}
+                  />
+                </Suspense>
               </div>
             )}
 
-            <div className="min-w-0 w-full">
+            <div className="min-w-0 w-full flex-1 sm:flex-none flex flex-col">
               <QRISPosterCard
                 qrisString={result}
                 showPriceButton={!isDesktop}
@@ -576,24 +651,26 @@ export default function App() {
         >
           <div
             ref={priceDialogRef}
-            className="w-full max-w-md max-h-[90dvh] overflow-y-auto"
+            className="w-full max-w-md sm:max-w-[390px] max-h-[90dvh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <ConvertForm
-              parsed={parsed}
-              activeSaved={activeSaved}
-              activeMerchantName={activeMerchantName}
-              amount={amount}
-              feeType={feeType}
-              feeValue={feeValue}
-              onAmountChange={setAmount}
-              onFeeTypeChange={setFeeType}
-              onFeeValueChange={setFeeValue}
-              onConvert={handleConvert}
-              onSaveFeeDefault={handleSaveFeeDefault}
-              isModal
-              onCloseModal={() => setPriceModalOpen(false)}
-            />
+            <Suspense fallback={null}>
+              <ConvertForm
+                parsed={parsed}
+                activeSaved={activeSaved}
+                activeMerchantName={activeMerchantName}
+                amount={amount}
+                feeType={feeType}
+                feeValue={feeValue}
+                onAmountChange={setAmount}
+                onFeeTypeChange={setFeeType}
+                onFeeValueChange={setFeeValue}
+                onConvert={handleConvert}
+                onSaveFeeDefault={handleSaveFeeDefault}
+                isModal
+                onCloseModal={() => setPriceModalOpen(false)}
+              />
+            </Suspense>
           </div>
         </div>
       )}
@@ -611,20 +688,21 @@ export default function App() {
             className="w-full max-w-xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <SavedQRISList
-              items={savedItems}
-              activeId={activeId}
-              storageError={storageError}
-              onSelect={handleSelectSaved}
-              onStartAddNew={handleStartAddNew}
-              onUpdateProfile={handleUpdateProfile}
-              onDelete={handleDeleteSaved}
-              onClose={() => setStoreModalOpen(false)}
-            />
+            <Suspense fallback={null}>
+              <SavedQRISList
+                items={savedItems}
+                activeId={activeId}
+                storageError={storageError}
+                onSelect={handleSelectSaved}
+                onStartAddNew={handleStartAddNew}
+                onUpdateProfile={handleUpdateProfile}
+                onDelete={handleDeleteSaved}
+                onClose={() => setStoreModalOpen(false)}
+              />
+            </Suspense>
           </div>
         </div>
       )}
-
     </div>
   );
 }

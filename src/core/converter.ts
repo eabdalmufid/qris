@@ -40,7 +40,7 @@ function createAmountAndFeeTags(options: ConvertOptions): TLV[] {
   return tags;
 }
 
-export const MERCHANT_NAME_MAX_LENGTH = 22;
+export const MERCHANT_NAME_MAX_LENGTH = 25;
 export const EMVCO_MERCHANT_NAME_MAX_LENGTH = 25;
 
 export function validateMerchantName(
@@ -111,6 +111,10 @@ export function convertQRIS(qrisString: string, options: ConvertOptions): string
   const crc = calculateCRC16(crcInput);
 
   return crcInput + crc;
+}
+
+export function formatRupiah(amount: number): string {
+  return `Rp ${Math.round(amount).toLocaleString("id-ID")}`;
 }
 
 export function calculateFeeSummary(

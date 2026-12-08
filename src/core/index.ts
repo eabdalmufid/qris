@@ -4,6 +4,7 @@ export { validateQRIS } from "./validator";
 export {
   convertQRIS,
   calculateFeeSummary,
+  formatRupiah,
   validateMerchantName,
   MERCHANT_NAME_MAX_LENGTH,
   EMVCO_MERCHANT_NAME_MAX_LENGTH,
@@ -15,6 +16,5 @@ export {
   persistActiveQRISId,
   createSavedQRISId,
 } from "./storage";
-export { renderQRISPosterCanvas, formatRupiah } from "./poster";
 export type * from "./types";
 

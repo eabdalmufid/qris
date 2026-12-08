@@ -102,7 +102,7 @@ export function SavedQRISList({
             Belum ada QRIS tersimpan.
           </p>
         ) : (
-          <ul className="space-y-2.5">
+          <ul className={items.length > 1 ? "grid grid-cols-1 sm:grid-cols-2 gap-2.5" : "space-y-2.5"}>
             {items.map((item) => {
               const isActive = item.id === activeId;
               const isEditing = editingId === item.id;

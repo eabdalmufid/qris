@@ -1,4 +1,4 @@
-const CACHE_NAME = "qris-dinamis-v8";
+const CACHE_NAME = "qris-dinamis-v9";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -32,24 +32,37 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Network-first for navigations and app assets so UI updates appear immediately when online
-  event.respondWith(
-    fetch(event.request)
-      .then((response) => {
-        if (response.ok) {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-        }
-        return response;
-      })
-      .catch(() =>
-        caches.match(event.request).then((cached) => {
-          if (cached) return cached;
-          if (event.request.mode === "navigate") {
-            return caches.match("./index.html");
+  // Hashed Vite assets are immutable: serve from cache immediately for instant PWA startup.
+  if (url.pathname.includes("/assets/")) {
+    event.respondWith(
+      caches.match(event.request).then((cached) => {
+        if (cached) return cached;
+        return fetch(event.request).then((response) => {
+          if (response.ok) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
           }
-          return undefined;
+          return response;
+        });
+      })
+    );
+    return;
+  }
+
+  // App shell & HTML: stale-while-revalidate so installed PWA opens instantly even on slow signal.
+  event.respondWith(
+    caches.match(event.request).then((cached) => {
+      const networkFetch = fetch(event.request)
+        .then((response) => {
+          if (response.ok) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          }
+          return response;
         })
-      )
+        .catch(() => cached || (event.request.mode === "navigate" ? caches.match("./index.html") : undefined));
+
+      return cached || networkFetch;
+    })
   );
 });
